@@ -1269,8 +1269,218 @@ window.BOSViews.laporan = (() => {
     });
   }
 
+  function buildUsulanReceiptSheet(state, saved) {
+    const yr = state.school.fiscalYear;
+    const comp = saved.komponen ? window.BOSStore.getComponent(saved.komponen) : null;
+    const items = saved.items || [];
+    const total = items.reduce((s, r) => s + rowSubtotal(r), 0);
+
+    return `
+      <article class="report-sheet" id="proposal-receipt-sheet">
+        <div class="report-letterhead" style="align-items:center">
+          <div>
+            <h2>${F.esc(state.school.name)}</h2>
+            <p>${state.school.npsn ? `NPSN ${F.esc(state.school.npsn)} · ` : ''}${F.esc(state.school.address || '')}</p>
+            <p>Pengelolaan Biaya Operasional Satuan Pendidikan (BOSP) TA ${yr}</p>
+          </div>
+          <div class="doc-code-box">
+            <div class="doc-code-label">Arsip Usulan · TA ${yr}</div>
+            <div class="doc-code-val"><strong class="mono" style="color:var(--navy-900)">${F.esc(saved.nomor)}</strong></div>
+          </div>
+        </div>
+
+        <div class="proposal-title-center">
+          <h3>Formulir Pengusulan Kebutuhan Barang / Jasa</h3>
+          <p>Bukti Arsip Pengajuan Digital · Tahun Anggaran ${yr}</p>
+        </div>
+
+        <div class="proposal-sec-title">A. Identitas Pengusul, Penerima &amp; Kegiatan</div>
+        <table class="proposal-meta-grid">
+          <tbody>
+            <tr>
+              <td class="m-lbl">Peminta Barang</td>
+              <td class="m-val"><strong>${F.esc(saved.nama || '—')}</strong></td>
+              <td class="m-lbl">Tanggal Usulan</td>
+              <td class="m-val">${F.dateLong(saved.tanggal)}</td>
+            </tr>
+            <tr>
+              <td class="m-lbl">Jabatan Peminta</td>
+              <td class="m-val">${F.esc(saved.jabatan || '—')}</td>
+              <td class="m-lbl">Tgl. Dibutuhkan</td>
+              <td class="m-val">${saved.dibutuhkan ? F.dateLong(saved.dibutuhkan) : '—'}</td>
+            </tr>
+            <tr>
+              <td class="m-lbl">Penerima Barang</td>
+              <td class="m-val"><strong>${F.esc(saved.penerimaNama || '—')}</strong></td>
+              <td class="m-lbl">Jabatan Penerima</td>
+              <td class="m-val">${F.esc(saved.penerimaJabatan || '—')}</td>
+            </tr>
+            <tr>
+              <td class="m-lbl">Program / Kegiatan</td>
+              <td class="m-val">${F.esc(saved.kegiatan || '—')}</td>
+              <td class="m-lbl">Komponen RKAS</td>
+              <td class="m-val">${comp ? `${comp.code} — ${F.esc(comp.short)}` : '—'}</td>
+            </tr>
+            <tr>
+              <td class="m-lbl">Sumber Dana</td>
+              <td class="m-val">${F.esc(saved.sumber || 'BOSP Reguler')}</td>
+              <td class="m-lbl">Sifat Kebutuhan</td>
+              <td class="m-val">${F.esc(saved.prioritas || 'Rutin')}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="proposal-sec-title">B. Rincian Kebutuhan Barang / Jasa (${items.length} item)</div>
+        <div class="table-wrap">
+          <table class="proposal-items-table">
+            <thead>
+              <tr>
+                <th style="width:42px">No</th>
+                <th>Uraian Barang / Jasa &amp; Spesifikasi</th>
+                <th style="width:76px">Satuan</th>
+                <th style="width:66px">Vol.</th>
+                <th style="width:122px">Harga Satuan (Rp)</th>
+                <th style="width:130px">Jumlah Harga (Rp)</th>
+                <th style="width:126px">Keterangan</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${items.length ? items.map((r, i) => `
+                <tr>
+                  <td class="c num">${i + 1}</td>
+                  <td>${F.esc(r.name || '—')}</td>
+                  <td class="c">${F.esc(r.unit || '—')}</td>
+                  <td class="c num">${F.esc(r.qty || '0')}</td>
+                  <td class="n num">${F.rp(r.price || 0)}</td>
+                  <td class="n num" style="font-weight:600">${F.rp(rowSubtotal(r))}</td>
+                  <td>${F.esc(r.note || '')}</td>
+                </tr>
+              `).join('') : '<tr><td colspan="7" class="c" style="color:var(--muted)">Tidak ada rincian barang.</td></tr>'}
+              <tr class="proposal-total-row">
+                <td colspan="5" class="n">TOTAL ESTIMASI BIAYA USULAN (Rp)</td>
+                <td class="n num">${F.rp(total)}</td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="proposal-sec-title">C. Dasar / Urgensi Pengusulan</div>
+        <div class="ruled-notes-box" style="padding:10px 12px;font-size:12.5px;min-height:48px">
+          ${F.esc(saved.urgensi || '—')}
+        </div>
+
+        <div class="proposal-sec-title">D. Verifikasi Bendahara &amp; Persetujuan Kepala Sekolah</div>
+        <div class="verify-grid">
+          <div class="verify-box">
+            <div class="verify-box-title">Verifikasi Ketersediaan Anggaran (Bendahara)</div>
+            <div class="check-row">
+              ${renderCheckbox('Tersedia di RKAS', false)}
+              ${renderCheckbox('Perlu Pergeseran', false)}
+              ${renderCheckbox('Ditunda', false)}
+            </div>
+            <div class="verify-line"><span>Kode Rekening / Pos:</span><span class="fill"></span></div>
+            <div class="verify-line"><span>Sisa Pagu Tersedia: Rp</span><span class="fill"></span></div>
+          </div>
+          <div class="verify-box">
+            <div class="verify-box-title">Keputusan Persetujuan (Kepala Sekolah)</div>
+            <div class="check-row">
+              ${renderCheckbox('Disetujui', false)}
+              ${renderCheckbox('Bersyarat', false)}
+              ${renderCheckbox('Ditolak', false)}
+            </div>
+            <div class="verify-line"><span>Catatan:</span><span class="fill"></span></div>
+            <div class="verify-line"><span class="fill"></span></div>
+          </div>
+        </div>
+
+        <div class="sign-block-4">
+          <div class="sign-col">
+            <div>Diajukan oleh,</div>
+            <div>Peminta Barang</div>
+            <div class="sign-space"></div>
+            ${saved.nama
+              ? `<div class="sign-name">${F.esc(saved.nama)}</div><div style="margin-top:4px;font-size:11px">${F.esc(saved.jabatan || 'NIP. ....................')}</div>`
+              : `<div class="sign-line-blank"></div><div style="margin-top:4px;font-size:11px">NIP. .........................</div>`}
+          </div>
+          <div class="sign-col">
+            <div>Diterima oleh,</div>
+            <div>Penerima Barang</div>
+            <div class="sign-space"></div>
+            ${saved.penerimaNama
+              ? `<div class="sign-name">${F.esc(saved.penerimaNama)}</div><div style="margin-top:4px;font-size:11px">${F.esc(saved.penerimaJabatan || 'NIP. ....................')}</div>`
+              : `<div class="sign-line-blank"></div><div style="margin-top:4px;font-size:11px">NIP. .........................</div>`}
+          </div>
+          <div class="sign-col">
+            <div>Diverifikasi oleh,</div>
+            <div>Bendahara BOSP</div>
+            <div class="sign-space"></div>
+            ${state.school.treasurer
+              ? `<div class="sign-name">${F.esc(state.school.treasurer)}</div><div class="mono" style="margin-top:4px;font-size:11px">NIP. ${F.esc(state.school.treasurerNip)}</div>`
+              : `<div class="sign-line-blank"></div><div style="margin-top:4px;font-size:11px">NIP. .........................</div>`}
+          </div>
+          <div class="sign-col">
+            <div>Menyetujui,</div>
+            <div>Kepala Sekolah</div>
+            <div class="sign-space"></div>
+            ${state.school.principal
+              ? `<div class="sign-name">${F.esc(state.school.principal)}</div><div class="mono" style="margin-top:4px;font-size:11px">NIP. ${F.esc(state.school.principalNip)}</div>`
+              : `<div class="sign-line-blank"></div><div style="margin-top:4px;font-size:11px">NIP. .........................</div>`}
+          </div>
+        </div>
+      </article>
+    `;
+  }
+
+  let isSubmittingUsulan = false;
+
   function renderUsulanStandalone(root) {
     const state = window.BOSStore.getState();
+    // If just submitted, show crisp confirmation + ready-to-print A4 PDF archive receipt!
+    if (repState.usulan.lastSaved) {
+      const saved = repState.usulan.lastSaved;
+      const online = saved._syncedOnline;
+      root.innerHTML = `
+        <div class="title-row no-print">
+          <div class="title-left">
+            <h1>Usulan Berhasil Disimpan</h1>
+            <p class="sub">
+              Nomor <strong class="mono">${F.esc(saved.nomor)}</strong> ·
+              ${online ? '<span style="color:var(--positive);font-weight:600">Terkirim online ke Supabase</span>' : '<span style="color:var(--warning);font-weight:600">Tersimpan lokal (offline)</span>'}
+              · Total estimasi <strong>${F.rp(saved.totalAmount)}</strong>
+            </p>
+          </div>
+          <div class="title-actions">
+            <button type="button" class="btn" id="usl-receipt-new">Isi Usulan Baru</button>
+            <button type="button" class="btn" id="usl-receipt-csv">Unduh CSV</button>
+            <button type="button" class="btn primary" id="usl-receipt-print">Cetak / Simpan PDF</button>
+          </div>
+        </div>
+
+        <div class="notice-strip ok no-print">
+          <span>Arsip pengajuan Anda siap di bawah ini. Klik <strong>Cetak / Simpan PDF</strong> (pilih tujuan <em>"Save as PDF"</em>) untuk menyimpan salinan printout.</span>
+          <a href="/hasil-usulan" class="card-link">Lihat Hasil Usulan</a>
+        </div>
+
+        ${buildUsulanReceiptSheet(state, saved)}
+      `;
+
+      root.querySelector('#usl-receipt-print')?.addEventListener('click', () => window.print());
+      root.querySelector('#usl-receipt-new')?.addEventListener('click', () => {
+        repState.usulan.lastSaved = null;
+        renderUsulanStandalone(root);
+      });
+      root.querySelector('#usl-receipt-csv')?.addEventListener('click', () => {
+        F.exportCSV(
+          `Arsip-${saved.nomor.replace(/\//g, '-')}.csv`,
+          ['No', 'Uraian Barang/Jasa & Spesifikasi', 'Satuan', 'Volume', 'Harga Satuan (Rp)', 'Jumlah Harga (Rp)', 'Keterangan'],
+          (saved.items || []).map((r, i) => [i + 1, r.name || '', r.unit || '', r.qty || '', r.price || '', rowSubtotal(r) || '', r.note || ''])
+        );
+        window.BOSModals.toast('Arsip usulan (.csv) berhasil diunduh.');
+      });
+      return;
+    }
+
     // Standalone /usulan link is always Digital-only with > 10 item rows by default
     repState.usulan.mode = 'digital';
     if (repState.usulan.rowCount < 12) {
@@ -1282,7 +1492,7 @@ window.BOSViews.laporan = (() => {
       <div class="title-row no-print">
         <div class="title-left">
           <h1>Formulir Usulan Kebutuhan</h1>
-          <p class="sub">${F.esc(state.school.name)} · Isi kebutuhan barang/jasa secara digital, lalu cetak atau simpan sebagai PDF</p>
+          <p class="sub">${F.esc(state.school.name)} · Isi kebutuhan barang/jasa secara digital, lalu kirim untuk langsung mendapatkan arsip PDF</p>
         </div>
         <div class="title-actions">
           <a href="/hasil-usulan" class="btn" id="usl-standalone-results">Hasil Usulan</a>
@@ -1316,34 +1526,49 @@ window.BOSViews.laporan = (() => {
     `;
 
     const submitUsulan = async () => {
+      if (isSubmittingUsulan) return;
       const u = repState.usulan;
       const nonEmpty = u.rows.filter((r) => (r.name || '').trim() || Number(r.qty) > 0 || Number(r.price) > 0);
       if (!u.meta.nama.trim() && nonEmpty.length === 0) {
         window.BOSModals.toast('Isi minimal Nama Peminta Barang atau 1 baris rincian kebutuhan.');
         return;
       }
+
+      isSubmittingUsulan = true;
+      root.querySelectorAll('#usl-standalone-submit, #usl-bottom-submit').forEach((b) => {
+        b.disabled = true;
+        b.textContent = 'Mengirim…';
+      });
+
       const saved = window.BOSStore.addUsulan({
         ...u.meta,
         tanggal: u.meta.tanggal || state.today,
         items: nonEmpty,
       });
-      // Reset form cleanly after submit
+
+      let syncedOnline = false;
+      if (saved._cloudPromise) {
+        try {
+          await saved._cloudPromise;
+          syncedOnline = true;
+          window.BOSModals.toast(`Usulan ${saved.nomor} terkirim online! Silakan cetak / simpan PDF arsip.`);
+        } catch {
+          window.BOSModals.toast(`Usulan ${saved.nomor} tersimpan lokal (gagal terhubung online).`);
+        }
+      } else {
+        window.BOSModals.toast(`Usulan ${saved.nomor} tersimpan.`);
+      }
+
+      // Reset draft form and display printable PDF archive receipt
       repState.usulan.meta = {
         nomor: '', nama: '', jabatan: '', penerimaNama: '', penerimaJabatan: '', tanggal: '', dibutuhkan: '',
         komponen: '', kegiatan: '', sumber: 'BOSP Reguler', prioritas: 'Rutin', urgensi: '',
       };
       repState.usulan.rows = makeEmptyRows(repState.usulan.rowCount);
-      if (saved._cloudPromise) {
-        try {
-          await saved._cloudPromise;
-          window.BOSModals.toast(`Usulan ${saved.nomor} (${F.rp(saved.totalAmount)}) terkirim online!`);
-        } catch {
-          window.BOSModals.toast(`Usulan ${saved.nomor} tersimpan lokal (gagal terhubung online).`);
-        }
-      } else {
-        window.BOSModals.toast(`Usulan ${saved.nomor} (${F.rp(saved.totalAmount)}) tersimpan.`);
-      }
+      repState.usulan.lastSaved = { ...saved, _syncedOnline: syncedOnline };
+      isSubmittingUsulan = false;
       renderUsulanStandalone(root);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
     };
 
     root.querySelector('#usl-standalone-submit')?.addEventListener('click', submitUsulan);
