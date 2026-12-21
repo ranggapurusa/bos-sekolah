@@ -5,6 +5,20 @@ window.BOSViews.dashboard = (() => {
   const F = window.BOSFormat;
   let selectedPeriod = 'all'; // 'all' | 'tahap1' | 'tahap2' | 'bulan'
   let chartMode = 'diverging'; // 'diverging' | 'balance' | 'ranking'
+  let quickType = 'kredit'; // 'debit' | 'kredit' | 'hutang' | 'piutang'
+
+  function addDaysIso(iso, days) {
+    const d = new Date(iso + 'T00:00:00');
+    d.setDate(d.getDate() + days);
+    return d.toISOString().slice(0, 10);
+  }
+
+  const QUICK_META = {
+    debit: { label: 'Pemasukan', defaultDesc: 'Pemasukan kas cepat', defaultParty: 'Setoran / Penerimaan BOS', submit: 'Catat Pemasukan' },
+    kredit: { label: 'Pengeluaran', defaultDesc: 'Pengeluaran belanja cepat', defaultParty: 'Belanja Operasional', submit: 'Catat Pengeluaran' },
+    hutang: { label: 'Hutang', defaultDesc: 'Catatan hutang rekanan cepat', defaultParty: 'Rekanan / Vendor', submit: 'Catat Hutang' },
+    piutang: { label: 'Piutang', defaultDesc: 'Catatan piutang / panjar cepat', defaultParty: 'Guru / Panitia Kegiatan', submit: 'Catat Piutang' },
+  };
 
   function periodLabel(p) {
     if (p === 'tahap1') return 'Tahap 1 (Jan–Jun 2026)';
@@ -62,6 +76,25 @@ window.BOSViews.dashboard = (() => {
           <button type="button" class="btn" id="dash-export-bku">Unduh BKU</button>
         </div>
       </div>
+
+      <!-- Quick Entry Bar (Catat Cepat: Pemasukan, Pengeluaran, Hutang, Piutang) -->
+      <section class="quick-entry-bar" aria-label="Catat cepat transaksi keuangan">
+        <span class="quick-entry-label">Catat cepat</span>
+        <div class="quick-type-group" role="group" aria-label="Pilih jenis catatan cepat">
+          <button type="button" class="quick-type-btn" data-quick-type="debit" aria-pressed="${quickType === 'debit'}">Pemasukan</button>
+          <button type="button" class="quick-type-btn" data-quick-type="kredit" aria-pressed="${quickType === 'kredit'}">Pengeluaran</button>
+          <button type="button" class="quick-type-btn" data-quick-type="hutang" aria-pressed="${quickType === 'hutang'}">Hutang</button>
+          <button type="button" class="quick-type-btn" data-quick-type="piutang" aria-pressed="${quickType === 'piutang'}">Piutang</button>
+        </div>
+        <form class="quick-entry-form" id="quick-entry-form">
+          <div class="quick-money-wrap">
+            <span class="quick-money-prefix">Rp</span>
+            <input class="input num" id="quick-amount" name="amount" type="number" min="1" step="1" required placeholder="0" aria-label="Nominal rupiah" />
+          </div>
+          <input class="input quick-note-input" id="quick-note" name="note" type="text" placeholder="Keterangan singkat (opsional)" aria-label="Keterangan singkat" />
+          <button type="submit" class="btn primary quick-submit-btn" id="quick-submit-btn">${QUICK_META[quickType].submit}</button>
+        </form>
+      </section>
 
       <!-- Row 1: Signature Dark Navy Treasury Card (4 cols) + Divided 3-Cell KPI Strip (8 cols) -->
       <section class="grid" aria-label="Ringkasan posisi kas dan arus dana">
@@ -302,6 +335,59 @@ window.BOSViews.dashboard = (() => {
         committed: r.committed,
       }))
     );
+
+    // Wire Quick Entry bar
+    root.querySelectorAll('[data-quick-type]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        quickType = btn.dataset.quickType;
+        root.querySelectorAll('[data-quick-type]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.quickType === quickType)));
+        const submitBtn = root.querySelector('#quick-submit-btn');
+        if (submitBtn) submitBtn.textContent = QUICK_META[quickType].submit;
+        root.querySelector('#quick-amount')?.focus();
+      });
+    });
+
+    root.querySelector('#quick-entry-form')?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const amtEl = root.querySelector('#quick-amount');
+      const noteEl = root.querySelector('#quick-note');
+      const amount = Math.round(Number(amtEl?.value || 0));
+      if (!amount || amount <= 0) {
+        amtEl?.focus();
+        return;
+      }
+      const meta = QUICK_META[quickType];
+      const desc = (noteEl?.value || '').trim() || meta.defaultDesc;
+
+      if (quickType === 'debit' || quickType === 'kredit') {
+        const tx = window.BOSStore.addTransaction({
+          date: state.today,
+          type: quickType,
+          account: 'bank',
+          component: quickType === 'debit' ? '00.00' : '06.05',
+          counterparty: meta.defaultParty,
+          description: desc,
+          amount,
+          tax: 0,
+          notes: 'Dicatat melalui menu Catat Cepat Dashboard',
+        });
+        window.BOSModals.toast(`${meta.label} ${tx.code} (${F.rp(amount)}) berhasil dicatat.`);
+      } else {
+        const item = window.BOSStore.addDebt({
+          kind: quickType,
+          component: '06.05',
+          counterparty: meta.defaultParty,
+          category: quickType === 'hutang' ? 'Tagihan Rekanan' : 'Panjar Kegiatan',
+          description: desc,
+          issueDate: state.today,
+          dueDate: addDaysIso(state.today, 14),
+          totalAmount: amount,
+          paidAmount: 0,
+          notes: 'Dicatat melalui menu Catat Cepat Dashboard',
+        });
+        window.BOSModals.toast(`${meta.label} ${item.code} (${F.rp(amount)}) berhasil dicatat.`);
+      }
+    });
 
     // Wire interactions
     root.querySelectorAll('[data-period]').forEach((btn) => {
