@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>KasBOS — Keuangan Biaya Operasional Sekolah</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles/app.css" />
+</head>
+<body>
+  <div class="app-shell" id="app-shell">
+    <!-- Top Bar (part of the seamless Sand L-frame) -->
+    <header class="topbar" role="banner">
+      <div class="topbar-brand-slot">
+        <button type="button" class="icon-btn menu-toggle" id="menu-toggle" aria-label="Buka menu navigasi" aria-expanded="false" aria-controls="sidebar">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 5h14M3 10h14M3 15h14"/></svg>
+        </button>
+        <a href="#dashboard" class="brand" aria-label="KasBOS Beranda">
+          <svg class="brand-mark" viewBox="0 0 28 28" width="26" height="26" aria-hidden="true">
+            <rect width="28" height="28" rx="6" fill="#0F2342" />
+            <path d="M6.5 20.5V9.5L14 6l7.5 3.5v11" fill="none" stroke="#EDE7DA" stroke-width="1.7" stroke-linejoin="round" />
+            <path d="M10.5 20.5v-6.5h7v6.5M9 11.5h10" fill="none" stroke="#D1C3A5" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+          <span class="brand-text">
+            <span class="brand-name">KasBOS</span>
+            <span class="brand-sub" id="sidebar-school-short">SMPN 14 Bandung</span>
+          </span>
+        </a>
+      </div>
+
+      <div class="topbar-center">
+        <label class="global-search" for="global-search-input">
+          <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="8" cy="8" r="5.5" />
+            <path d="M15.5 15.5l-3.6-3.6" />
+          </svg>
+          <input type="search" id="global-search-input" placeholder="Cari transaksi, nomor bukti, rekanan, atau komponen BOS..." autocomplete="off" />
+          <kbd class="kbd-hint" aria-hidden="true">/</kbd>
+        </label>
+      </div>
+
+      <div class="topbar-right">
+        <span class="scope-tag" id="topbar-year-tag">TA 2026 · BOSP Reguler</span>
+        <button type="button" class="btn primary topbar-cta" id="topbar-add-tx">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M8 3v10M3 8h10"/></svg>
+          <span>Catat Transaksi</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Sidebar Navigation (seamless Sand L-frame) -->
+    <aside class="sidebar" id="sidebar" aria-label="Navigasi utama">
+      <div class="sidebar-mobile-head">
+        <span class="brand-name">KasBOS</span>
+        <button type="button" class="icon-btn" id="menu-close" aria-label="Tutup menu">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+        </button>
+      </div>
+
+      <div class="school-scope-box" id="school-scope-box">
+        <div class="school-scope-name" id="scope-school-name">SMP Negeri 14 Bandung</div>
+        <div class="school-scope-meta">
+          <span class="mono" id="scope-npsn">NPSN 20219348</span>
+          <span>·</span>
+          <span id="scope-students">648 siswa</span>
+        </div>
+      </div>
+
+      <nav class="nav-groups">
+        <div class="nav-group">
+          <div class="group-label">Keuangan Utama</div>
+          <a href="#dashboard" class="nav-item" data-route="dashboard">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="2.5" width="5.5" height="6" rx="1" />
+              <rect x="10" y="2.5" width="5.5" height="4" rx="1" />
+              <rect x="2.5" y="10.5" width="5.5" height="5" rx="1" />
+              <rect x="10" y="8.5" width="5.5" height="7" rx="1" />
+            </svg>
+            <span>Dashboard</span>
+          </a>
+          <a href="#transaksi" class="nav-item" data-route="transaksi">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 6h12M11.5 3L15 6l-3.5 3M15 12H3M6.5 9L3 12l3.5 3" />
+            </svg>
+            <span>Transaksi Kas</span>
+          </a>
+          <a href="#hutang-piutang" class="nav-item" data-route="hutang-piutang">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.5" y="3.5" width="13" height="11" rx="1.5" />
+              <path d="M2.5 7.5h13M6 11h3" />
+            </svg>
+            <span>Hutang &amp; Piutang</span>
+            <span class="nav-count" id="nav-overdue-count" hidden>0</span>
+          </a>
+        </div>
+
+        <div class="nav-group">
+          <div class="group-label">Tata Kelola BOS</div>
+          <a href="#anggaran" class="nav-item" data-route="anggaran">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 14.5V9.5M7 14.5V5.5M11 14.5V8M15 14.5V3.5" />
+            </svg>
+            <span>Anggaran RKAS</span>
+          </a>
+          <a href="#laporan" class="nav-item" data-route="laporan">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4.5 2.5h6.5L14.5 6v9.5a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1v-12a1 1 0 0 1 1-1z" />
+              <path d="M11 2.5V6h3.5M6.5 9.5h5M6.5 12.5h3.5" />
+            </svg>
+            <span>Laporan &amp; SPJ</span>
+          </a>
+        </div>
+
+        <div class="nav-group nav-bottom">
+          <div class="group-label">Administrasi</div>
+          <a href="#pengaturan" class="nav-item" data-route="pengaturan">
+            <svg viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="9" cy="9" r="2.5" />
+              <path d="M9 2.5v1.6M9 13.9v1.6M2.5 9h1.6M13.9 9h1.6M4.4 4.4l1.1 1.1M12.5 12.5l1.1 1.1M13.6 4.4l-1.1 1.1M5.5 12.5l-1.1 1.1" />
+            </svg>
+            <span>Pengaturan Sekolah</span>
+          </a>
+        </div>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="treasurer-row">
+          <span class="avatar-initials" aria-hidden="true">HW</span>
+          <div class="treasurer-info">
+            <div class="treasurer-name" id="sidebar-treasurer">Hendra Wijaya, S.Ak.</div>
+            <div class="treasurer-role">Bendahara BOS</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- White Work Sheet inset inside the Sand L-frame -->
+    <main class="sheet" id="main-content" tabindex="-1">
+      <div class="canvas-inner" id="view-root"></div>
+    </main>
+  </div>
+
+  <!-- Slide-over Drawer / Modal Host -->
+  <div class="modal-backdrop" id="modal-backdrop" hidden>
+    <div class="modal-panel" id="modal-panel" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <header class="modal-header">
+        <div>
+          <h2 id="modal-title">Judul</h2>
+          <p class="modal-sub" id="modal-sub"></p>
+        </div>
+        <button type="button" class="icon-btn" id="modal-close" aria-label="Tutup dialog">
+          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M5 5l10 10M15 5L5 15"/></svg>
+        </button>
+      </header>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div class="toast-region" id="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <script src="js/charts.js"></script>
+  <script src="js/format.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/modals.js"></script>
+  <script src="js/views/dashboard.js"></script>
+  <script src="js/views/transaksi.js"></script>
+  <script src="js/views/hutang.js"></script>
+  <script src="js/views/anggaran.js"></script>
+  <script src="js/views/laporan.js"></script>
+  <script src="js/views/pengaturan.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

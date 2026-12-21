@@ -1,0 +1,138 @@
+// KasBOS — Main Application Router & Shell Controller
+(() => {
+  const ROUTES = {
+    dashboard: { view: () => window.BOSViews.dashboard, title: 'Ringkasan Keuangan BOS' },
+    transaksi: { view: () => window.BOSViews.transaksi, title: 'Transaksi Kas (Debit & Kredit)' },
+    'hutang-piutang': { view: () => window.BOSViews.hutang, title: 'Hutang & Piutang Sekolah' },
+    anggaran: { view: () => window.BOSViews.anggaran, title: 'Anggaran RKAS' },
+    laporan: { view: () => window.BOSViews.laporan, title: 'Laporan & SPJ' },
+    pengaturan: { view: () => window.BOSViews.pengaturan, title: 'Pengaturan Sekolah' },
+  };
+
+  let currentRoute = 'dashboard';
+
+  function parseRoute() {
+    const raw = (location.hash || '#dashboard').replace(/^#/, '').split('?')[0];
+    return ROUTES[raw] ? raw : 'dashboard';
+  }
+
+  function updateShellChrome() {
+    const state = window.BOSStore.getState();
+    const debtSum = window.BOSStore.getDebtSummary();
+
+    const shortEl = document.getElementById('sidebar-school-short');
+    const nameEl = document.getElementById('scope-school-name');
+    const npsnEl = document.getElementById('scope-npsn');
+    const stuEl = document.getElementById('scope-students');
+    const yearEl = document.getElementById('topbar-year-tag');
+    const treasEl = document.getElementById('sidebar-treasurer');
+    const badgeEl = document.getElementById('nav-overdue-count');
+
+    if (shortEl) shortEl.textContent = state.school.shortName;
+    if (nameEl) nameEl.textContent = state.school.name;
+    if (npsnEl) npsnEl.textContent = `NPSN ${state.school.npsn}`;
+    if (stuEl) stuEl.textContent = `${state.school.students} siswa`;
+    if (yearEl) yearEl.textContent = `TA ${state.school.fiscalYear} · BOSP Reguler`;
+    if (treasEl) treasEl.textContent = state.school.treasurer;
+
+    if (badgeEl) {
+      if (debtSum.overdueCount > 0) {
+        badgeEl.textContent = String(debtSum.overdueCount);
+        badgeEl.hidden = false;
+        badgeEl.title = `${debtSum.overdueCount} tagihan lewat jatuh tempo`;
+      } else {
+        badgeEl.hidden = true;
+      }
+    }
+
+    document.querySelectorAll('.nav-item[data-route]').forEach((link) => {
+      const active = link.dataset.route === currentRoute;
+      if (active) link.setAttribute('aria-current', 'page');
+      else link.removeAttribute('aria-current');
+    });
+  }
+
+  function renderCurrentView() {
+    currentRoute = parseRoute();
+    const root = document.getElementById('view-root');
+    if (!root) return;
+    updateShellChrome();
+    const entry = ROUTES[currentRoute];
+    document.title = `${entry.title} — KasBOS`;
+    entry.view().render(root);
+  }
+
+  function closeMobileSidebar() {
+    const sb = document.getElementById('sidebar');
+    const btn = document.getElementById('menu-toggle');
+    sb?.classList.remove('open');
+    btn?.setAttribute('aria-expanded', 'false');
+  }
+
+  function init() {
+    window.BOSModals.init();
+
+    // Mobile drawer controls
+    const toggleBtn = document.getElementById('menu-toggle');
+    const closeBtn = document.getElementById('menu-close');
+    const sidebar = document.getElementById('sidebar');
+
+    toggleBtn?.addEventListener('click', () => {
+      const open = !sidebar.classList.contains('open');
+      sidebar.classList.toggle('open', open);
+      toggleBtn.setAttribute('aria-expanded', String(open));
+    });
+    closeBtn?.addEventListener('click', closeMobileSidebar);
+
+    document.querySelectorAll('.nav-item').forEach((link) => {
+      link.addEventListener('click', closeMobileSidebar);
+    });
+
+    // Global "+ Catat Transaksi" topbar CTA
+    document.getElementById('topbar-add-tx')?.addEventListener('click', () => {
+      window.BOSModals.openTransactionModal(null, 'kredit');
+    });
+
+    // Global Search input: submits or filters straight into Transaksi Kas
+    const globalSearch = document.getElementById('global-search-input');
+    globalSearch?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        window.BOSViews.transaksi.setSearchQuery(globalSearch.value);
+        if (currentRoute !== 'transaksi') {
+          location.hash = '#transaksi';
+        } else {
+          renderCurrentView();
+        }
+      }
+    });
+    globalSearch?.addEventListener('input', () => {
+      window.BOSViews.transaksi.setSearchQuery(globalSearch.value);
+      if (currentRoute === 'transaksi') renderCurrentView();
+    });
+
+    // Press "/" anywhere outside inputs to focus global search
+    document.addEventListener('keydown', (e) => {
+      if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) {
+        e.preventDefault();
+        globalSearch?.focus();
+      }
+    });
+
+    window.addEventListener('hashchange', () => {
+      renderCurrentView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+
+    window.BOSStore.subscribe(() => {
+      renderCurrentView();
+    });
+
+    renderCurrentView();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();

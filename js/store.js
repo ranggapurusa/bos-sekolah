@@ -1,0 +1,505 @@
+// KasBOS — Reactive Store with localStorage Persistence & Arithmetic Reconciliation
+window.BOSStore = (() => {
+  const STORAGE_KEY = 'kasbos_sekolah_v1';
+  const listeners = new Set();
+
+  function loadInitial() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.version === 1 && Array.isArray(parsed.transactions)) {
+          return parsed;
+        }
+      }
+    } catch (e) {
+      console.warn('KasBOS: gagal memuat localStorage, menggunakan data bawaan.', e);
+    }
+    return window.BOSData.createDefaultState();
+  }
+
+  let state = loadInitial();
+
+  function persist() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch (e) {
+      console.warn('KasBOS: gagal menyimpan ke localStorage.', e);
+    }
+  }
+
+  function notify() {
+    persist();
+    verifyIntegrity();
+    listeners.forEach((fn) => fn(state));
+  }
+
+  function subscribe(fn) {
+    listeners.add(fn);
+    return () => listeners.delete(fn);
+  }
+
+  function getState() {
+    return state;
+  }
+
+  function getComponent(id) {
+    return window.BOSData.COMPONENTS.find((c) => c.id === id) || window.BOSData.COMPONENTS[window.BOSData.COMPONENTS.length - 1];
+  }
+
+  function getAccount(id) {
+    return window.BOSData.ACCOUNTS.find((a) => a.id === id) || window.BOSData.ACCOUNTS[0];
+  }
+
+  function getDebtStatus(d) {
+    const remaining = Math.max(0, d.totalAmount - d.paidAmount);
+    if (remaining <= 0) return 'lunas';
+    const diff = window.BOSFormat.daysBetween(state.today, d.dueDate);
+    if (diff < 0) return 'lewat';
+    if (diff <= 7) return 'segera';
+    return 'berjalan';
+  }
+
+  // Chronologically sorted transactions with exact running balance across all accounts
+  function getLedgerAll() {
+    const sorted = [...state.transactions].sort((a, b) => {
+      if (a.date !== b.date) return a.date.localeCompare(b.date);
+      return a.code.localeCompare(b.code);
+    });
+    let running = (state.openingBalances.bank || 0) + (state.openingBalances.tunai || 0);
+    return sorted.map((tx) => {
+      running += tx.type === 'debit' ? tx.amount : -tx.amount;
+      return { ...tx, runningBalance: running };
+    });
+  }
+
+  function filterByPeriod(transactions, period) {
+    if (!period || period === 'all') return transactions;
+    if (period === 'tahap1') return transactions.filter((t) => Number(t.date.slice(5, 7)) <= 6);
+    if (period === 'tahap2') return transactions.filter((t) => Number(t.date.slice(5, 7)) >= 7);
+    if (period === 'bulan') {
+      const ym = state.today.slice(0, 7);
+      return transactions.filter((t) => t.date.startsWith(ym));
+    }
+    if (/^\d{4}-\d{2}$/.test(period)) {
+      return transactions.filter((t) => t.date.startsWith(period));
+    }
+    return transactions;
+  }
+
+  function getBalances() {
+    let bank = state.openingBalances.bank || 0;
+    let tunai = state.openingBalances.tunai || 0;
+    let totalDebit = 0;
+    let totalKredit = 0;
+    let totalTax = 0;
+
+    for (const tx of state.transactions) {
+      const signed = tx.type === 'debit' ? tx.amount : -tx.amount;
+      if (tx.account === 'tunai') tunai += signed;
+      else bank += signed;
+
+      if (tx.type === 'debit') totalDebit += tx.amount;
+      else totalKredit += tx.amount;
+      totalTax += tx.tax || 0;
+    }
+
+    const totalCash = bank + tunai;
+    const debtSummary = getDebtSummary();
+    const netEffective = totalCash + debtSummary.totalPiutangActive - debtSummary.totalHutangActive;
+    const openingTotal = (state.openingBalances.bank || 0) + (state.openingBalances.tunai || 0);
+
+    return {
+      openingBank: state.openingBalances.bank || 0,
+      openingTunai: state.openingBalances.tunai || 0,
+      openingTotal,
+      bank,
+      tunai,
+      totalCash,
+      totalDebit,
+      totalKredit,
+      totalTax,
+      netFlow: totalDebit - totalKredit,
+      netEffective,
+    };
+  }
+
+  function getPeriodTotals(period = 'all') {
+    const list = filterByPeriod(state.transactions, period);
+    let debit = 0;
+    let kredit = 0;
+    let tax = 0;
+    let debitCount = 0;
+    let kreditCount = 0;
+    for (const tx of list) {
+      if (tx.type === 'debit') {
+        debit += tx.amount;
+        debitCount++;
+      } else {
+        kredit += tx.amount;
+        kreditCount++;
+      }
+      tax += tx.tax || 0;
+    }
+    return {
+      count: list.length,
+      debit,
+      kredit,
+      tax,
+      debitCount,
+      kreditCount,
+      net: debit - kredit,
+    };
+  }
+
+  function getMonthlyCashflow() {
+    const labels = window.BOSFormat.MONTHS_SHORT;
+    const debit = Array(12).fill(0);
+    const kredit = Array(12).fill(0);
+    for (const tx of state.transactions) {
+      const m = Number(tx.date.slice(5, 7)) - 1;
+      if (m >= 0 && m < 12) {
+        if (tx.type === 'debit') debit[m] += tx.amount;
+        else kredit[m] += tx.amount;
+      }
+    }
+    const opening = (state.openingBalances.bank || 0) + (state.openingBalances.tunai || 0);
+    let run = opening;
+    const balance = labels.map((_, i) => {
+      run += debit[i] - kredit[i];
+      return run;
+    });
+    return { labels, debit, kredit, balance };
+  }
+
+  function getDebtSummary() {
+    let totalHutangActive = 0;
+    let totalPiutangActive = 0;
+    let countHutangActive = 0;
+    let countPiutangActive = 0;
+    let overdueCount = 0;
+    let overdueAmount = 0;
+    let soonCount = 0;
+    let soonAmount = 0;
+    let paidCount = 0;
+    let paidTotal = 0;
+
+    // Aging buckets for active debts/receivables
+    const aging = {
+      notDue: 0,
+      soon7: 0,
+      over1to7: 0,
+      over8plus: 0,
+    };
+
+    const enriched = state.debts.map((d) => {
+      const remaining = Math.max(0, d.totalAmount - d.paidAmount);
+      const status = getDebtStatus(d);
+      const diff = window.BOSFormat.daysBetween(state.today, d.dueDate);
+      if (status === 'lunas') {
+        paidCount++;
+        paidTotal += d.totalAmount;
+      } else {
+        if (d.kind === 'hutang') {
+          totalHutangActive += remaining;
+          countHutangActive++;
+        } else {
+          totalPiutangActive += remaining;
+          countPiutangActive++;
+        }
+        if (status === 'lewat') {
+          overdueCount++;
+          overdueAmount += remaining;
+          if (Math.abs(diff) <= 7) aging.over1to7 += remaining;
+          else aging.over8plus += remaining;
+        } else if (status === 'segera') {
+          soonCount++;
+          soonAmount += remaining;
+          aging.soon7 += remaining;
+        } else {
+          aging.notDue += remaining;
+        }
+      }
+      return { ...d, remaining, status, diff };
+    });
+
+    // Priority sort: overdue first, then due soonest, then paid last
+    const priorityOrder = { lewat: 0, segera: 1, berjalan: 2, lunas: 3 };
+    enriched.sort((a, b) => {
+      if (priorityOrder[a.status] !== priorityOrder[b.status]) {
+        return priorityOrder[a.status] - priorityOrder[b.status];
+      }
+      return a.dueDate.localeCompare(b.dueDate);
+    });
+
+    return {
+      items: enriched,
+      activeItems: enriched.filter((d) => d.status !== 'lunas'),
+      totalHutangActive,
+      totalPiutangActive,
+      countHutangActive,
+      countPiutangActive,
+      overdueCount,
+      overdueAmount,
+      soonCount,
+      soonAmount,
+      paidCount,
+      paidTotal,
+      aging,
+    };
+  }
+
+  function getComponentBreakdown(period = 'all') {
+    const expenseComponents = window.BOSData.COMPONENTS.filter((c) => !c.isIncome);
+    const txs = filterByPeriod(state.transactions, period).filter((t) => t.type === 'kredit');
+    const activeDebts = state.debts.filter((d) => d.kind === 'hutang' && d.totalAmount > d.paidAmount);
+
+    let totalPlanned = 0;
+    let totalSpent = 0;
+    let totalCommitted = 0;
+
+    const rows = expenseComponents.map((comp) => {
+      const planned = Number(state.budgets[comp.id] || 0);
+      const spent = txs.filter((t) => t.component === comp.id).reduce((s, t) => s + t.amount, 0);
+      const committed = activeDebts
+        .filter((d) => d.component === comp.id)
+        .reduce((s, d) => s + Math.max(0, d.totalAmount - d.paidAmount), 0);
+      const remaining = planned - spent - committed;
+      const ratio = planned > 0 ? spent / planned : 0;
+
+      totalPlanned += planned;
+      totalSpent += spent;
+      totalCommitted += committed;
+
+      return {
+        ...comp,
+        planned,
+        spent,
+        committed,
+        remaining,
+        ratio,
+      };
+    });
+
+    rows.sort((a, b) => b.spent - a.spent);
+
+    return {
+      rows,
+      totalPlanned,
+      totalSpent,
+      totalCommitted,
+      totalRemaining: totalPlanned - totalSpent - totalCommitted,
+      absorptionRatio: totalPlanned > 0 ? totalSpent / totalPlanned : 0,
+    };
+  }
+
+  // Generate next sequential BKU / HTG / PTG code
+  function nextTxCode() {
+    const yr = state.school.fiscalYear;
+    const nums = state.transactions
+      .map((t) => Number(String(t.code).split('-').pop()))
+      .filter((n) => Number.isFinite(n));
+    const next = (nums.length ? Math.max(...nums) : 0) + 1;
+    return `BKU-${yr}-${String(next).padStart(3, '0')}`;
+  }
+
+  function nextDebtCode(kind) {
+    const yr = state.school.fiscalYear;
+    const prefix = kind === 'piutang' ? 'PTG' : 'HTG';
+    const nums = state.debts
+      .filter((d) => d.kind === kind)
+      .map((d) => Number(String(d.code).split('-').pop()))
+      .filter((n) => Number.isFinite(n));
+    const next = (nums.length ? Math.max(...nums) : 0) + 1;
+    return `${prefix}-${yr}-${String(next).padStart(3, '0')}`;
+  }
+
+  // ---------- Mutations ----------
+  function addTransaction(payload) {
+    const tx = {
+      id: 'tx-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      code: payload.code?.trim() || nextTxCode(),
+      date: payload.date || state.today,
+      type: payload.type === 'debit' ? 'debit' : 'kredit',
+      account: payload.account === 'tunai' ? 'tunai' : 'bank',
+      component: payload.component || (payload.type === 'debit' ? '00.00' : '06.05'),
+      counterparty: payload.counterparty.trim(),
+      description: payload.description.trim(),
+      amount: Math.max(0, Math.round(Number(payload.amount) || 0)),
+      tax: Math.max(0, Math.round(Number(payload.tax) || 0)),
+      notes: (payload.notes || '').trim(),
+    };
+    state.transactions.push(tx);
+    notify();
+    return tx;
+  }
+
+  function updateTransaction(id, payload) {
+    const idx = state.transactions.findIndex((t) => t.id === id);
+    if (idx === -1) return null;
+    state.transactions[idx] = {
+      ...state.transactions[idx],
+      code: payload.code?.trim() || state.transactions[idx].code,
+      date: payload.date || state.transactions[idx].date,
+      type: payload.type === 'debit' ? 'debit' : 'kredit',
+      account: payload.account === 'tunai' ? 'tunai' : 'bank',
+      component: payload.component || state.transactions[idx].component,
+      counterparty: payload.counterparty.trim(),
+      description: payload.description.trim(),
+      amount: Math.max(0, Math.round(Number(payload.amount) || 0)),
+      tax: Math.max(0, Math.round(Number(payload.tax) || 0)),
+      notes: (payload.notes || '').trim(),
+    };
+    notify();
+    return state.transactions[idx];
+  }
+
+  function deleteTransaction(id) {
+    const prevLen = state.transactions.length;
+    state.transactions = state.transactions.filter((t) => t.id !== id);
+    if (state.transactions.length !== prevLen) notify();
+  }
+
+  function addDebt(payload) {
+    const kind = payload.kind === 'piutang' ? 'piutang' : 'hutang';
+    const item = {
+      id: 'dp-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      code: payload.code?.trim() || nextDebtCode(kind),
+      kind,
+      counterparty: payload.counterparty.trim(),
+      category: payload.category?.trim() || (kind === 'hutang' ? 'Tagihan Rekanan' : 'Panjar Kegiatan'),
+      component: payload.component || '06.05',
+      description: payload.description.trim(),
+      issueDate: payload.issueDate || state.today,
+      dueDate: payload.dueDate || state.today,
+      totalAmount: Math.max(0, Math.round(Number(payload.totalAmount) || 0)),
+      paidAmount: Math.max(0, Math.round(Number(payload.paidAmount) || 0)),
+      notes: (payload.notes || '').trim(),
+      payments: [],
+    };
+    state.debts.push(item);
+    notify();
+    return item;
+  }
+
+  // Record payment/receipt on a debt/receivable AND automatically post to BKU ledger
+  function recordDebtPayment(debtId, { amount, date, account, postToLedger = true, notes = '' }) {
+    const debt = state.debts.find((d) => d.id === debtId);
+    if (!debt) return null;
+    const remaining = Math.max(0, debt.totalAmount - debt.paidAmount);
+    const payAmt = Math.min(remaining, Math.max(0, Math.round(Number(amount) || 0)));
+    if (payAmt <= 0) return null;
+
+    let txCode = 'NON-BKU';
+    if (postToLedger) {
+      const txType = debt.kind === 'hutang' ? 'kredit' : 'debit';
+      const tx = addTransaction({
+        date: date || state.today,
+        type: txType,
+        account: account || 'bank',
+        component: debt.kind === 'hutang' ? debt.component : '00.00',
+        counterparty: debt.counterparty,
+        description: `${debt.kind === 'hutang' ? 'Pembayaran hutang' : 'Penerimaan piutang'} ${debt.code} — ${debt.description}`,
+        amount: payAmt,
+        tax: 0,
+        notes: notes || `Otomatis tercatat dari modul Hutang & Piutang (${debt.code})`,
+      });
+      txCode = tx.code;
+    }
+
+    debt.paidAmount += payAmt;
+    debt.payments = debt.payments || [];
+    debt.payments.push({
+      date: date || state.today,
+      amount: payAmt,
+      account: account || 'bank',
+      txCode,
+    });
+    notify();
+    return { debt, payAmt, txCode };
+  }
+
+  function deleteDebt(id) {
+    state.debts = state.debts.filter((d) => d.id !== id);
+    notify();
+  }
+
+  function updateBudget(componentId, amount) {
+    state.budgets[componentId] = Math.max(0, Math.round(Number(amount) || 0));
+    notify();
+  }
+
+  function updateSchool(schoolPatch, openingPatch) {
+    state.school = { ...state.school, ...schoolPatch };
+    if (openingPatch) {
+      state.openingBalances = { ...state.openingBalances, ...openingPatch };
+    }
+    notify();
+  }
+
+  function resetDemoData() {
+    state = window.BOSData.createDefaultState();
+    notify();
+  }
+
+  function importBackup(jsonObj) {
+    if (!jsonObj || !Array.isArray(jsonObj.transactions) || !Array.isArray(jsonObj.debts)) {
+      throw new Error('Format berkas cadangan KasBOS tidak valid.');
+    }
+    state = { ...window.BOSData.createDefaultState(), ...jsonObj, version: 1 };
+    notify();
+  }
+
+  // Self-check assertions so every reported total reconciles 100%
+  function verifyIntegrity() {
+    const b = getBalances();
+    const ledger = getLedgerAll();
+    const lastRunning = ledger.length ? ledger[ledger.length - 1].runningBalance : b.openingTotal;
+    console.assert(
+      b.openingTotal + b.totalDebit - b.totalKredit === b.totalCash,
+      'KasBOS assert: opening + debit - kredit must equal totalCash',
+      { expected: b.openingTotal + b.totalDebit - b.totalKredit, actual: b.totalCash }
+    );
+    console.assert(
+      lastRunning === b.totalCash,
+      'KasBOS assert: final running balance must equal totalCash',
+      { lastRunning, totalCash: b.totalCash }
+    );
+    const comp = getComponentBreakdown('all');
+    const sumCompSpent = comp.rows.reduce((s, r) => s + r.spent, 0);
+    console.assert(
+      sumCompSpent === b.totalKredit,
+      'KasBOS assert: component spend must sum to totalKredit',
+      { sumCompSpent, totalKredit: b.totalKredit }
+    );
+  }
+
+  verifyIntegrity();
+
+  return {
+    subscribe,
+    getState,
+    getComponent,
+    getAccount,
+    getDebtStatus,
+    getLedgerAll,
+    filterByPeriod,
+    getBalances,
+    getPeriodTotals,
+    getMonthlyCashflow,
+    getDebtSummary,
+    getComponentBreakdown,
+    nextTxCode,
+    nextDebtCode,
+    addTransaction,
+    updateTransaction,
+    deleteTransaction,
+    addDebt,
+    recordDebtPayment,
+    deleteDebt,
+    updateBudget,
+    updateSchool,
+    resetDemoData,
+    importBackup,
+  };
+})();
