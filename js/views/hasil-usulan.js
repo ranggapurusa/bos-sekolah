@@ -6,7 +6,16 @@ window.BOSViews.hasilUsulan = (() => {
   const uiState = {
     tab: 'all', // 'all' | 'menunggu' | 'disetujui' | 'ditolak'
     query: '',
+    syncStatus: 'idle', // 'idle' | 'syncing' | 'online' | 'offline'
+    hasAutoSynced: false,
   };
+
+  function syncBadge() {
+    if (uiState.syncStatus === 'syncing') return '<span class="pill">Menyinkronkan…</span>';
+    if (uiState.syncStatus === 'online') return '<span class="pill pos">Online · Supabase</span>';
+    if (uiState.syncStatus === 'offline') return '<span class="pill warn">Offline (Lokal)</span>';
+    return '<span class="pill">Menghubungkan…</span>';
+  }
 
   function statusPill(status) {
     if (status === 'disetujui') return '<span class="pill pos">Disetujui</span>';
@@ -143,9 +152,10 @@ window.BOSViews.hasilUsulan = (() => {
       <div class="title-row">
         <div class="title-left">
           <h1>Hasil Usulan Kebutuhan</h1>
-          <p class="sub">Rekapitulasi seluruh formulir yang dikirim melalui halaman <strong>/usulan</strong></p>
+          <p class="sub">Rekapitulasi online seluruh formulir dari <strong>/usulan</strong> · ${syncBadge()}</p>
         </div>
         <div class="title-actions">
+          <button type="button" class="btn" id="hu-refresh-online">Muat Ulang</button>
           <button type="button" class="btn" id="hu-copy-link">Salin Link /usulan</button>
           <button type="button" class="btn" id="hu-export-csv">Ekspor CSV</button>
           <a href="/usulan" class="btn primary">+ Isi Usulan Baru</a>
@@ -239,6 +249,24 @@ window.BOSViews.hasilUsulan = (() => {
         </div>
       </section>
     `;
+
+    const runSync = async () => {
+      uiState.syncStatus = 'syncing';
+      const res = await window.BOSStore.syncUsulanFromCloud();
+      uiState.syncStatus = res.ok ? 'online' : 'offline';
+      const currentRoot = document.getElementById('view-root');
+      if (currentRoot && document.body.dataset.page === 'hasil-usulan') render(currentRoot);
+    };
+
+    if (!uiState.hasAutoSynced) {
+      uiState.hasAutoSynced = true;
+      runSync();
+    }
+
+    root.querySelector('#hu-refresh-online')?.addEventListener('click', () => {
+      window.BOSModals.toast('Menyinkronkan data dari Supabase…');
+      runSync();
+    });
 
     root.querySelectorAll('[data-hu-tab]').forEach((btn) => {
       btn.addEventListener('click', () => {

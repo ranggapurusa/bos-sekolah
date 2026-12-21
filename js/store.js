@@ -510,6 +510,20 @@ window.BOSStore = (() => {
     return `${String(next).padStart(3, '0')}/USL-BOS/${yr}`;
   }
 
+  async function syncUsulanFromCloud() {
+    if (!window.BOSSupabase) return { ok: false, error: 'Supabase belum dimuat' };
+    try {
+      const remoteRows = await window.BOSSupabase.listUsulan();
+      state.usulanList = remoteRows;
+      persist();
+      listeners.forEach((fn) => fn(state));
+      return { ok: true, count: remoteRows.length };
+    } catch (err) {
+      console.warn('JAGABOS: gagal sinkronisasi Supabase:', err);
+      return { ok: false, error: err.message || 'Gagal terhubung' };
+    }
+  }
+
   function addUsulan(payload) {
     state.usulanList = state.usulanList || [];
     const items = (payload.items || []).filter((r) => (r.name || '').trim() || Number(r.qty) > 0 || Number(r.price) > 0);
@@ -535,6 +549,12 @@ window.BOSStore = (() => {
     };
     state.usulanList.unshift(record);
     notify();
+    if (window.BOSSupabase) {
+      record._cloudPromise = window.BOSSupabase.insertUsulan(record).catch((err) => {
+        console.warn('JAGABOS: gagal kirim usulan ke Supabase:', err);
+        throw err;
+      });
+    }
     return record;
   }
 
@@ -544,12 +564,18 @@ window.BOSStore = (() => {
     if (idx === -1) return null;
     state.usulanList[idx] = { ...state.usulanList[idx], status };
     notify();
+    window.BOSSupabase?.updateUsulanStatus(id, status).catch((err) => {
+      console.warn('JAGABOS: gagal update status usulan di Supabase:', err);
+    });
     return state.usulanList[idx];
   }
 
   function deleteUsulan(id) {
     state.usulanList = (state.usulanList || []).filter((u) => u.id !== id);
     notify();
+    window.BOSSupabase?.deleteUsulan(id).catch((err) => {
+      console.warn('JAGABOS: gagal hapus usulan di Supabase:', err);
+    });
   }
 
   function resetDemoData() {
@@ -622,6 +648,7 @@ window.BOSStore = (() => {
     removeBeritaAcaraFile,
     deleteBeritaAcara,
     addUsulan,
+    syncUsulanFromCloud,
     updateUsulanStatus,
     deleteUsulan,
     updateBudget,

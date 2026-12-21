@@ -1315,7 +1315,7 @@ window.BOSViews.laporan = (() => {
       </div>
     `;
 
-    const submitUsulan = () => {
+    const submitUsulan = async () => {
       const u = repState.usulan;
       const nonEmpty = u.rows.filter((r) => (r.name || '').trim() || Number(r.qty) > 0 || Number(r.price) > 0);
       if (!u.meta.nama.trim() && nonEmpty.length === 0) {
@@ -1333,7 +1333,16 @@ window.BOSViews.laporan = (() => {
         komponen: '', kegiatan: '', sumber: 'BOSP Reguler', prioritas: 'Rutin', urgensi: '',
       };
       repState.usulan.rows = makeEmptyRows(repState.usulan.rowCount);
-      window.BOSModals.toast(`Usulan ${saved.nomor} (${F.rp(saved.totalAmount)}) berhasil dikirim!`);
+      if (saved._cloudPromise) {
+        try {
+          await saved._cloudPromise;
+          window.BOSModals.toast(`Usulan ${saved.nomor} (${F.rp(saved.totalAmount)}) terkirim online!`);
+        } catch {
+          window.BOSModals.toast(`Usulan ${saved.nomor} tersimpan lokal (gagal terhubung online).`);
+        }
+      } else {
+        window.BOSModals.toast(`Usulan ${saved.nomor} (${F.rp(saved.totalAmount)}) tersimpan.`);
+      }
       renderUsulanStandalone(root);
     };
 
