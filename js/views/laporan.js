@@ -17,6 +17,8 @@ window.BOSViews.laporan = (() => {
         nomor: '',
         nama: '',
         jabatan: '',
+        penerimaNama: '',
+        penerimaJabatan: '',
         tanggal: '',
         dibutuhkan: '',
         komponen: '',
@@ -27,7 +29,330 @@ window.BOSViews.laporan = (() => {
       },
       rows: makeEmptyRows(10),
     },
+    ba: {
+      mode: 'blank',       // 'blank' | 'digital'
+      activeId: null,      // saved BA id being viewed/edited
+      rowCount: 8,
+      includeKop: true,
+      draft: {
+        number: '',
+        date: '',
+        location: '',
+        kegiatan: '',
+        komponen: '',
+        pemintaNama: '',
+        pemintaJabatan: '',
+        pemintaNip: '',
+        penerimaNama: '',
+        penerimaJabatan: '',
+        penerimaNip: '',
+        penyerahNama: '',
+        notes: '',
+        items: Array.from({ length: 8 }, () => ({ name: '', unit: '', qty: '', condition: 'Baik', note: '' })),
+      },
+    },
   };
+
+  function ensureBaRows(count) {
+    const arr = repState.ba.draft.items;
+    while (arr.length < count) arr.push({ name: '', unit: '', qty: '', condition: 'Baik', note: '' });
+    if (arr.length > count) arr.length = count;
+  }
+
+  function formatBytes(bytes) {
+    const b = Number(bytes) || 0;
+    if (b >= 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+    if (b >= 1024) return `${Math.round(b / 1024)} KB`;
+    return `${b} B`;
+  }
+
+  function buildBaSheet(state) {
+    const baUi = repState.ba;
+    const isBlank = baUi.mode === 'blank';
+    const yr = state.school.fiscalYear;
+    const d = baUi.draft;
+    ensureBaRows(baUi.rowCount);
+
+    const activeRecord = (state.beritaAcara || []).find((x) => x.id === baUi.activeId) || null;
+    const expenseComponents = window.BOSData.COMPONENTS.filter((c) => !c.isIncome);
+
+    const kopHtml = baUi.includeKop
+      ? `
+        <div class="report-letterhead" style="align-items:center">
+          <div>
+            <h2>${F.esc(state.school.name)}</h2>
+            <p>NPSN ${F.esc(state.school.npsn)} · ${F.esc(state.school.address)}</p>
+            <p>Pengelolaan Biaya Operasional Satuan Pendidikan (BOSP) TA ${yr}</p>
+          </div>
+          <div class="doc-code-box">
+            <div class="doc-code-label">Berita Acara Serah Terima</div>
+            <div class="doc-code-val">
+              No.: ${isBlank
+                ? '....... / BAST-BOS / ' + yr
+                : (d.number ? `<strong style="color:var(--navy-900)" class="mono">${F.esc(d.number)}</strong>` : '<span class="blank-line" style="width:120px"></span>')}
+            </div>
+          </div>
+        </div>
+      `
+      : `
+        <div class="report-letterhead" style="align-items:center">
+          <div style="flex:1">
+            <h2>Nama Sekolah: <span class="blank-line" style="width:260px"></span></h2>
+            <p>NPSN: <span class="blank-line" style="width:120px"></span> &nbsp; Alamat: <span class="blank-line" style="width:240px"></span></p>
+          </div>
+          <div class="doc-code-box">
+            <div class="doc-code-label">Berita Acara Serah Terima</div>
+            <div class="doc-code-val">No.: ....... / BAST-BOS / ${yr}</div>
+          </div>
+        </div>
+      `;
+
+    const fieldOrLine = (key, placeholder, type = 'text') => isBlank
+      ? '<span class="blank-line"></span>'
+      : `<input class="inline-input" type="${type}" data-ba-draft="${key}" placeholder="${F.esc(placeholder)}" value="${F.esc(d[key] || '')}" />`;
+
+    const itemsRows = d.items.map((r, i) => {
+      if (isBlank) {
+        return `
+          <tr>
+            <td class="c num" style="width:42px;color:var(--muted)">${i + 1}</td>
+            <td></td>
+            <td style="width:76px"></td>
+            <td class="c" style="width:66px"></td>
+            <td class="c" style="width:118px"><span style="font-size:11px;color:var(--muted)">□ Baik &nbsp; □ Rusak</span></td>
+            <td style="width:150px"></td>
+          </tr>
+        `;
+      }
+      return `
+        <tr>
+          <td class="c num" style="width:42px;color:var(--muted)">${i + 1}</td>
+          <td><input class="inline-input" data-ba-row="${i}" data-field="name" placeholder="Nama barang / jasa &amp; spesifikasi" value="${F.esc(r.name)}" /></td>
+          <td style="width:76px"><input class="inline-input" data-ba-row="${i}" data-field="unit" placeholder="Unit/Rim" value="${F.esc(r.unit)}" /></td>
+          <td style="width:66px"><input class="inline-input n" type="number" min="0" step="any" data-ba-row="${i}" data-field="qty" placeholder="0" value="${F.esc(r.qty)}" /></td>
+          <td style="width:118px">
+            <select class="inline-input" data-ba-row="${i}" data-field="condition">
+              <option value="Baik" ${r.condition === 'Baik' ? 'selected' : ''}>Baik / Lengkap</option>
+              <option value="Cukup" ${r.condition === 'Cukup' ? 'selected' : ''}>Cukup</option>
+              <option value="Rusak" ${r.condition === 'Rusak' ? 'selected' : ''}>Rusak / Retur</option>
+            </select>
+          </td>
+          <td style="width:150px"><input class="inline-input" data-ba-row="${i}" data-field="note" placeholder="Keterangan" value="${F.esc(r.note)}" /></td>
+        </tr>
+      `;
+    }).join('');
+
+    const dateText = !isBlank && d.date ? F.dateLong(d.date) : '..............................';
+    const locText = !isBlank && d.location ? F.esc(d.location) : '........................................';
+
+    const sigBlock = `
+      <div class="sign-block-4">
+        <div class="sign-col">
+          <div>Yang Meminta,</div>
+          <div>Peminta Barang</div>
+          <div class="sign-space"></div>
+          ${!isBlank && d.pemintaNama
+            ? `<div class="sign-name">${F.esc(d.pemintaNama)}</div><div style="margin-top:4px;font-size:11px">${F.esc(d.pemintaNip || d.pemintaJabatan || 'NIP. ....................')}</div>`
+            : `<div class="sign-line-blank"></div><div style="margin-top:4px;font-size:11px">NIP. .........................</div>`}
+        </div>
+        <div class="sign-col">
+          <div>Yang Menerima,</div>
+          <div>Penerima Barang</div>
+          <div class="sign-space"></div>
+          ${!isBlank && d.penerimaNama
+            ? `<div class="sign-name">${F.esc(d.penerimaNama)}</div><div style="margin-top:4px;font-size:11px">${F.esc(d.penerimaNip || d.penerimaJabatan || 'NIP. ....................')}</div>`
+            : `<div class="sign-line-blank"></div><div style="margin-top:4px;font-size:11px">NIP. .........................</div>`}
+        </div>
+        <div class="sign-col">
+          <div>Diverifikasi,</div>
+          <div>Bendahara BOSP</div>
+          <div class="sign-space"></div>
+          ${baUi.includeKop
+            ? `<div class="sign-name">${F.esc(state.school.treasurer)}</div><div class="mono" style="margin-top:4px;font-size:11px">${F.esc(state.school.treasurerNip)}</div>`
+            : `<div class="sign-line-blank"></div><div style="margin-top:4px;font-size:11px">NIP. .........................</div>`}
+        </div>
+        <div class="sign-col">
+          <div>Mengetahui,</div>
+          <div>Kepala Sekolah</div>
+          <div class="sign-space"></div>
+          ${baUi.includeKop
+            ? `<div class="sign-name">${F.esc(state.school.principal)}</div><div class="mono" style="margin-top:4px;font-size:11px">${F.esc(state.school.principalNip)}</div>`
+            : `<div class="sign-line-blank"></div><div style="margin-top:4px;font-size:11px">NIP. .........................</div>`}
+        </div>
+      </div>
+    `;
+
+    // Saved BA List + Signed File Upload Panel (hidden on print)
+    const savedList = state.beritaAcara || [];
+    const listHtml = `
+      <div class="ba-list-card no-print">
+        <div class="ba-list-head">
+          <h3>Arsip Berita Acara Tersimpan (${savedList.length})</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button type="button" class="btn sm" id="ba-new-draft-btn">+ Draft Baru</button>
+            <button type="button" class="btn sm primary" id="ba-save-btn">${activeRecord ? 'Perbarui Berita Acara' : 'Simpan Berita Acara'}</button>
+          </div>
+        </div>
+        ${savedList.length ? `
+          <div class="ba-items">
+            ${savedList.map((item) => {
+              const hasFile = Boolean(item.signedFile);
+              return `
+                <div class="ba-item-row${item.id === baUi.activeId ? ' active' : ''}">
+                  <div class="ba-item-info">
+                    <div class="ba-item-title">${F.esc(item.number)} — ${F.esc(item.kegiatan || 'Serah Terima Barang / Kebutuhan')}</div>
+                    <div class="ba-item-meta">
+                      <span>Peminta: <strong>${F.esc(item.pemintaNama || '—')}</strong></span>
+                      <span>·</span>
+                      <span>Penerima: <strong>${F.esc(item.penerimaNama || '—')}</strong></span>
+                      <span>·</span>
+                      <span>${F.dateShort(item.date)}</span>
+                      <span class="pill ${hasFile ? 'pos' : 'warn'}">${hasFile ? 'BA Tertandatangani' : 'Belum Upload'}</span>
+                    </div>
+                  </div>
+                  <div class="ba-item-actions">
+                    <button type="button" class="btn sm" data-ba-load="${item.id}">Buka</button>
+                    <label class="btn sm primary" style="cursor:pointer">
+                      <span>${hasFile ? 'Ganti BA' : 'Upload BA'}</span>
+                      <input type="file" accept="application/pdf,image/jpeg,image/png" data-ba-upload="${item.id}" hidden />
+                    </label>
+                    <button type="button" class="text-action neg" data-ba-delete="${item.id}">Hapus</button>
+                  </div>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        ` : `<div style="font-size:13px;color:var(--muted)">Belum ada Berita Acara tersimpan. Isi data di bawah (atau klik <strong>Simpan &amp; Buat Berita Acara</strong> dari tab Usulan Kebutuhan) untuk mengarsipkan dan mengunggah salinan bertanda tangan.</div>`}
+      </div>
+    `;
+
+    const uploadPanelHtml = activeRecord ? `
+      <div class="ba-upload-panel no-print">
+        <div class="ba-upload-row">
+          <div>
+            <div style="font-size:13.5px;font-weight:600;color:var(--navy-900)">Upload Berita Acara yang Sudah Ditandatangani</div>
+            <div style="font-size:12px;color:var(--muted)">Dokumen: <span class="mono">${F.esc(activeRecord.number)}</span> · Format PDF, JPG, atau PNG (maks. 2 MB tersimpan di browser)</div>
+          </div>
+          <label class="btn primary sm" style="cursor:pointer">
+            <span>${activeRecord.signedFile ? 'Ganti Berkas BA' : 'Pilih Berkas (PDF/Foto)'}</span>
+            <input type="file" accept="application/pdf,image/jpeg,image/png" data-ba-upload="${activeRecord.id}" hidden />
+          </label>
+        </div>
+        ${activeRecord.signedFile ? `
+          <div class="ba-item-row">
+            <div class="ba-item-info">
+              <div class="ba-item-title">${F.esc(activeRecord.signedFile.name)}</div>
+              <div class="ba-item-meta">
+                <span class="pill pos">Terunggah</span>
+                <span>${formatBytes(activeRecord.signedFile.size)}</span>
+                <span>· Diunggah ${F.dateShort(activeRecord.signedFile.uploadedAt.slice(0, 10))}</span>
+              </div>
+            </div>
+            <div class="ba-item-actions">
+              <a class="btn sm" href="${activeRecord.signedFile.dataUrl}" download="${F.esc(activeRecord.signedFile.name)}">Unduh</a>
+              <button type="button" class="text-action neg" id="ba-remove-file">Hapus Berkas</button>
+            </div>
+          </div>
+          ${activeRecord.signedFile.type && activeRecord.signedFile.type.startsWith('image/')
+            ? `<img class="ba-upload-preview" src="${activeRecord.signedFile.dataUrl}" alt="Pratinjau Berita Acara bertanda tangan" />`
+            : ''}
+        ` : `<div style="font-size:12.5px;color:var(--muted)">Belum ada berkas BA bertanda tangan yang diunggah untuk arsip ini.</div>`}
+      </div>
+    ` : '';
+
+    return `
+      ${listHtml}
+
+      <article class="report-sheet" id="ba-print-sheet">
+        ${kopHtml}
+
+        <div class="proposal-title-center">
+          <h3>Berita Acara Serah Terima Barang / Kebutuhan</h3>
+          <p>Bukti Pemeriksaan dan Penyerahan Hasil Pengadaan BOS · Tahun Anggaran ${yr}</p>
+        </div>
+
+        <p class="ba-opening-text">
+          Pada hari ini, tanggal <strong>${dateText}</strong>, bertempat di <strong>${locText}</strong>,
+          telah dilaksanakan pemeriksaan dan serah terima barang/kebutuhan kegiatan sekolah dengan identitas pihak terkait sebagai berikut:
+        </p>
+
+        <div class="proposal-sec-title">A. Pihak Peminta &amp; Penerima Barang</div>
+        <table class="proposal-meta-grid">
+          <tbody>
+            <tr>
+              <td class="m-lbl">Nama Peminta</td>
+              <td class="m-val">${fieldOrLine('pemintaNama', 'Nama orang yang meminta barang')}</td>
+              <td class="m-lbl">Nama Penerima</td>
+              <td class="m-val">${fieldOrLine('penerimaNama', 'Nama orang yang menerima barang')}</td>
+            </tr>
+            <tr>
+              <td class="m-lbl">Jabatan / Unit</td>
+              <td class="m-val">${fieldOrLine('pemintaJabatan', 'Contoh: Guru IPA / Wali Kelas')}</td>
+              <td class="m-lbl">Jabatan / Unit</td>
+              <td class="m-val">${fieldOrLine('penerimaJabatan', 'Contoh: Pengurus Barang / Tendik')}</td>
+            </tr>
+            <tr>
+              <td class="m-lbl">NIP Peminta</td>
+              <td class="m-val">${fieldOrLine('pemintaNip', 'NIP (bila ada)')}</td>
+              <td class="m-lbl">NIP Penerima</td>
+              <td class="m-val">${fieldOrLine('penerimaNip', 'NIP (bila ada)')}</td>
+            </tr>
+            <tr>
+              <td class="m-lbl">Tanggal BAST</td>
+              <td class="m-val">${fieldOrLine('date', '', 'date')}</td>
+              <td class="m-lbl">Penyerah / Rekanan</td>
+              <td class="m-val">${fieldOrLine('penyerahNama', 'Nama vendor / toko / bendahara')}</td>
+            </tr>
+            <tr>
+              <td class="m-lbl">Program / Kegiatan</td>
+              <td class="m-val">${fieldOrLine('kegiatan', 'Contoh: Pengadaan ATK & Praktikum')}</td>
+              <td class="m-lbl">Komponen RKAS</td>
+              <td class="m-val">
+                ${isBlank ? '<span class="blank-line"></span>' : `
+                  <select class="inline-input" data-ba-draft="komponen">
+                    <option value="">— Pilih komponen BOS —</option>
+                    ${expenseComponents.map((c) => `<option value="${c.code}" ${d.komponen === c.code ? 'selected' : ''}>${c.code} — ${F.esc(c.short)}</option>`).join('')}
+                  </select>
+                `}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="proposal-sec-title">B. Rincian Barang / Jasa yang Diserahterimakan</div>
+        <div class="table-wrap">
+          <table class="proposal-items-table">
+            <thead>
+              <tr>
+                <th style="width:42px">No</th>
+                <th>Uraian Barang / Jasa &amp; Spesifikasi</th>
+                <th style="width:76px">Satuan</th>
+                <th style="width:66px">Jumlah</th>
+                <th style="width:118px">Kondisi</th>
+                <th style="width:150px">Keterangan</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${itemsRows}
+            </tbody>
+          </table>
+        </div>
+
+        <div class="proposal-sec-title">C. Catatan Pemeriksaan</div>
+        ${isBlank
+          ? `<div class="ruled-notes-box"><div class="ruled-line"></div><div class="ruled-line"></div></div>`
+          : `<div class="ruled-notes-box"><textarea rows="2" data-ba-draft="notes" placeholder="Catatan kondisi barang, nomor faktur SIPLah, atau kekurangan pengiriman bila ada...">${F.esc(d.notes || '')}</textarea></div>`}
+
+        <p class="ba-opening-text" style="margin-top:12px">
+          Demikian Berita Acara Serah Terima ini dibuat dengan sebenarnya untuk dipergunakan sebagaimana mestinya sebagai bagian dari arsip pertanggungjawaban keuangan BOS.
+        </p>
+
+        ${sigBlock}
+      </article>
+
+      ${uploadPanelHtml}
+    `;
+  }
 
   function ensureUsulanRows(count) {
     const arr = repState.usulan.rows;
@@ -159,20 +484,26 @@ window.BOSViews.laporan = (() => {
           <p>Pengajuan Rencana Belanja Biaya Operasional Sekolah (BOS) · Tahun Anggaran ${yr}</p>
         </div>
 
-        <div class="proposal-sec-title">A. Identitas Pengusul &amp; Kegiatan</div>
+        <div class="proposal-sec-title">A. Identitas Pengusul, Penerima &amp; Kegiatan</div>
         <table class="proposal-meta-grid">
           <tbody>
             <tr>
-              <td class="m-lbl">Nama Pengusul</td>
-              <td class="m-val">${metaCell('nama', 'Nama lengkap guru / staf pengusul')}</td>
+              <td class="m-lbl">Peminta Barang</td>
+              <td class="m-val">${metaCell('nama', 'Nama orang yang meminta barang')}</td>
               <td class="m-lbl">Tanggal Usulan</td>
               <td class="m-val">${metaCell('tanggal', '', 'date')}</td>
             </tr>
             <tr>
-              <td class="m-lbl">Jabatan / Unit</td>
+              <td class="m-lbl">Jabatan Peminta</td>
               <td class="m-val">${metaCell('jabatan', 'Contoh: Wali Kelas VII / Ka. Lab IPA')}</td>
               <td class="m-lbl">Tgl. Dibutuhkan</td>
               <td class="m-val">${metaCell('dibutuhkan', '', 'date')}</td>
+            </tr>
+            <tr>
+              <td class="m-lbl">Penerima Barang</td>
+              <td class="m-val">${metaCell('penerimaNama', 'Nama orang yang menerima barang')}</td>
+              <td class="m-lbl">Jabatan Penerima</td>
+              <td class="m-val">${metaCell('penerimaJabatan', 'Contoh: Pengurus Barang / Staf TU')}</td>
             </tr>
             <tr>
               <td class="m-lbl">Program / Kegiatan</td>
@@ -247,14 +578,22 @@ window.BOSViews.laporan = (() => {
           </div>
         </div>
 
-        <div class="sign-block-3">
+        <div class="sign-block-4">
           <div class="sign-col">
             <div>Diajukan oleh,</div>
-            <div>Pengusul Kebutuhan</div>
+            <div>Peminta Barang</div>
             <div class="sign-space"></div>
             ${!isBlank && u.meta.nama
-              ? `<div class="sign-name">${F.esc(u.meta.nama)}</div><div style="margin-top:4px;font-size:11.5px">${F.esc(u.meta.jabatan || 'NIP. ..........................')}</div>`
-              : `<div class="sign-line-blank"></div><div style="margin-top:4px;font-size:11.5px">NIP. ..................................</div>`}
+              ? `<div class="sign-name">${F.esc(u.meta.nama)}</div><div style="margin-top:4px;font-size:11px">${F.esc(u.meta.jabatan || 'NIP. ....................')}</div>`
+              : `<div class="sign-line-blank"></div><div style="margin-top:4px;font-size:11px">NIP. .........................</div>`}
+          </div>
+          <div class="sign-col">
+            <div>Diterima oleh,</div>
+            <div>Penerima Barang</div>
+            <div class="sign-space"></div>
+            ${!isBlank && u.meta.penerimaNama
+              ? `<div class="sign-name">${F.esc(u.meta.penerimaNama)}</div><div style="margin-top:4px;font-size:11px">${F.esc(u.meta.penerimaJabatan || 'NIP. ....................')}</div>`
+              : `<div class="sign-line-blank"></div><div style="margin-top:4px;font-size:11px">NIP. .........................</div>`}
           </div>
           <div class="sign-col">
             <div>Diverifikasi oleh,</div>
@@ -326,6 +665,7 @@ window.BOSViews.laporan = (() => {
       hutang: { title: 'Daftar Kewajiban Hutang & Piutang Sekolah', subtitle: 'Rekapitulasi tagihan rekanan belum lunas dan uang muka kegiatan untuk audit akhir periode' },
       rekonsiliasi: { title: 'Berita Acara Rekonsiliasi Kas & Pajak BOSP', subtitle: 'Penutupan kas Bank BJB Giro, Kas Tunai Bendahara, serta pungutan PPN/PPh' },
       usulan: { title: 'Format Pengusulan Kebutuhan Barang / Jasa', subtitle: 'Formulir pengajuan kosong siap cetak atau isi digital' },
+      ba: { title: 'Berita Acara Serah Terima (BAST)', subtitle: 'Dokumen serah terima antara peminta & penerima barang beserta arsip upload bertanda tangan' },
     }[repState.kind];
 
     let bodyHtml = '';
@@ -554,6 +894,7 @@ window.BOSViews.laporan = (() => {
         <button type="button" class="tab-btn" role="tab" data-rep-kind="hutang" aria-selected="${repState.kind === 'hutang'}">Hutang &amp; Piutang</button>
         <button type="button" class="tab-btn" role="tab" data-rep-kind="rekonsiliasi" aria-selected="${repState.kind === 'rekonsiliasi'}">Rekonsiliasi Bank &amp; Pajak</button>
         <button type="button" class="tab-btn" role="tab" data-rep-kind="usulan" aria-selected="${repState.kind === 'usulan'}">Usulan Kebutuhan</button>
+        <button type="button" class="tab-btn" role="tab" data-rep-kind="ba" aria-selected="${repState.kind === 'ba'}">Berita Acara (BAST)</button>
       </div>
 
       ${repState.kind === 'usulan' ? `
@@ -571,10 +912,28 @@ window.BOSViews.laporan = (() => {
           </label>
           <span class="spacer"></span>
           ${repState.usulan.mode === 'digital' ? '<button type="button" class="btn sm" id="usl-clear-btn">Kosongkan Form</button>' : ''}
-          <span class="stamp">Siap cetak kertas A4 portrait</span>
+          <button type="button" class="btn sm primary" id="usl-make-ba">Buat Berita Acara</button>
         </div>
 
         ${buildUsulanSheet(state)}
+      ` : repState.kind === 'ba' ? `
+        <div class="filters-bar">
+          <div class="segmented" role="group" aria-label="Pilih mode Berita Acara">
+            <button type="button" data-ba-mode="blank" aria-pressed="${repState.ba.mode === 'blank'}">Format Kosong (Cetak)</button>
+            <button type="button" data-ba-mode="digital" aria-pressed="${repState.ba.mode === 'digital'}">Isi Digital</button>
+          </div>
+          <select class="input toolbar-ctrl" id="ba-row-count" aria-label="Jumlah baris barang BA">
+            ${[6, 8, 10, 12].map((n) => `<option value="${n}" ${repState.ba.rowCount === n ? 'selected' : ''}>${n} baris barang</option>`).join('')}
+          </select>
+          <label class="check-item" style="font-size:13px;color:var(--muted)">
+            <input type="checkbox" id="ba-include-kop" ${repState.ba.includeKop ? 'checked' : ''} />
+            <span>Sertakan kop &amp; pejabat sekolah</span>
+          </label>
+          <span class="spacer"></span>
+          <span class="stamp">Siap cetak A4 &amp; upload salinan bertanda tangan</span>
+        </div>
+
+        ${buildBaSheet(state)}
       ` : `
         <div class="filters-bar">
           <label for="rep-period" style="font-size:13px;color:var(--muted)">Periode laporan:</label>
@@ -658,11 +1017,172 @@ window.BOSViews.laporan = (() => {
     root.querySelector('#usl-clear-btn')?.addEventListener('click', () => {
       if (confirm('Kosongkan seluruh isian formulir usulan kebutuhan?')) {
         repState.usulan.meta = {
-          nomor: '', nama: '', jabatan: '', tanggal: '', dibutuhkan: '',
+          nomor: '', nama: '', jabatan: '', penerimaNama: '', penerimaJabatan: '', tanggal: '', dibutuhkan: '',
           komponen: '', kegiatan: '', sumber: 'BOSP Reguler', prioritas: 'Rutin', urgensi: '',
         };
         repState.usulan.rows = makeEmptyRows(repState.usulan.rowCount);
         render(root);
+      }
+    });
+    root.querySelector('#usl-make-ba')?.addEventListener('click', () => {
+      const u = repState.usulan;
+      const filledItems = u.rows
+        .filter((r) => (r.name || '').trim() || (r.qty || '').trim())
+        .map((r) => ({ name: r.name, unit: r.unit, qty: r.qty, condition: 'Baik', note: r.note }));
+      repState.ba.mode = 'digital';
+      repState.ba.activeId = null;
+      repState.ba.rowCount = Math.max(8, filledItems.length);
+      repState.ba.draft = {
+        number: window.BOSStore.nextBaCode(),
+        date: u.meta.dibutuhkan || state.today,
+        location: state.school.address,
+        kegiatan: u.meta.kegiatan || '',
+        komponen: u.meta.komponen || '',
+        pemintaNama: u.meta.nama || '',
+        pemintaJabatan: u.meta.jabatan || '',
+        pemintaNip: '',
+        penerimaNama: u.meta.penerimaNama || '',
+        penerimaJabatan: u.meta.penerimaJabatan || '',
+        penerimaNip: '',
+        penyerahNama: '',
+        notes: u.meta.urgensi || '',
+        items: filledItems.length ? filledItems : Array.from({ length: 8 }, () => ({ name: '', unit: '', qty: '', condition: 'Baik', note: '' })),
+      };
+      ensureBaRows(repState.ba.rowCount);
+      repState.kind = 'ba';
+      render(root);
+      window.BOSModals.toast('Data usulan disalin ke draft Berita Acara. Silakan lengkapi & simpan.');
+    });
+
+    // Wire Berita Acara (BAST) controls & signed file upload
+    root.querySelectorAll('[data-ba-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        repState.ba.mode = btn.dataset.baMode;
+        render(root);
+      });
+    });
+    root.querySelector('#ba-row-count')?.addEventListener('change', (e) => {
+      repState.ba.rowCount = Number(e.target.value) || 8;
+      ensureBaRows(repState.ba.rowCount);
+      render(root);
+    });
+    root.querySelector('#ba-include-kop')?.addEventListener('change', (e) => {
+      repState.ba.includeKop = e.target.checked;
+      render(root);
+    });
+    root.querySelector('#ba-new-draft-btn')?.addEventListener('click', () => {
+      repState.ba.activeId = null;
+      repState.ba.mode = 'digital';
+      repState.ba.draft = {
+        number: window.BOSStore.nextBaCode(),
+        date: state.today,
+        location: state.school.address,
+        kegiatan: '',
+        komponen: '',
+        pemintaNama: '',
+        pemintaJabatan: '',
+        pemintaNip: '',
+        penerimaNama: '',
+        penerimaJabatan: '',
+        penerimaNip: '',
+        penyerahNama: '',
+        notes: '',
+        items: Array.from({ length: repState.ba.rowCount }, () => ({ name: '', unit: '', qty: '', condition: 'Baik', note: '' })),
+      };
+      render(root);
+    });
+    root.querySelector('#ba-save-btn')?.addEventListener('click', () => {
+      const d = repState.ba.draft;
+      if (repState.ba.activeId) {
+        window.BOSStore.updateBeritaAcara(repState.ba.activeId, { ...d, items: d.items.map((r) => ({ ...r })) });
+        window.BOSModals.toast(`Berita Acara ${d.number || ''} diperbarui.`);
+      } else {
+        const created = window.BOSStore.addBeritaAcara(d);
+        repState.ba.activeId = created.id;
+        repState.ba.draft.number = created.number;
+        window.BOSModals.toast(`Berita Acara ${created.number} disimpan. Anda dapat mengunggah salinan bertanda tangan.`);
+      }
+      render(root);
+    });
+    root.querySelectorAll('[data-ba-load]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = (state.beritaAcara || []).find((x) => x.id === btn.dataset.baLoad);
+        if (!item) return;
+        repState.ba.activeId = item.id;
+        repState.ba.mode = 'digital';
+        repState.ba.rowCount = Math.max(8, (item.items || []).length);
+        repState.ba.draft = {
+          number: item.number || '',
+          date: item.date || '',
+          location: item.location || '',
+          kegiatan: item.kegiatan || '',
+          komponen: item.komponen || '',
+          pemintaNama: item.pemintaNama || '',
+          pemintaJabatan: item.pemintaJabatan || '',
+          pemintaNip: item.pemintaNip || '',
+          penerimaNama: item.penerimaNama || '',
+          penerimaJabatan: item.penerimaJabatan || '',
+          penerimaNip: item.penerimaNip || '',
+          penyerahNama: item.penyerahNama || '',
+          notes: item.notes || '',
+          items: (item.items || []).map((r) => ({ ...r })),
+        };
+        ensureBaRows(repState.ba.rowCount);
+        render(root);
+      });
+    });
+    root.querySelectorAll('[data-ba-delete]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = (state.beritaAcara || []).find((x) => x.id === btn.dataset.baDelete);
+        if (item && confirm(`Hapus Berita Acara ${item.number}?`)) {
+          if (repState.ba.activeId === item.id) repState.ba.activeId = null;
+          window.BOSStore.deleteBeritaAcara(item.id);
+          window.BOSModals.toast(`Berita Acara ${item.number} dihapus.`);
+        }
+      });
+    });
+    root.querySelectorAll('[data-ba-draft]').forEach((el) => {
+      const evt = el.tagName === 'SELECT' ? 'change' : 'input';
+      el.addEventListener(evt, () => {
+        repState.ba.draft[el.dataset.baDraft] = el.value;
+      });
+    });
+    root.querySelectorAll('[data-ba-row]').forEach((el) => {
+      const evt = el.tagName === 'SELECT' ? 'change' : 'input';
+      el.addEventListener(evt, () => {
+        const idx = Number(el.dataset.baRow);
+        repState.ba.draft.items[idx][el.dataset.field] = el.value;
+      });
+    });
+    root.querySelectorAll('[data-ba-upload]').forEach((inp) => {
+      inp.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        const targetId = inp.dataset.baUpload;
+        if (!file || !targetId) return;
+        if (file.size > 2 * 1024 * 1024) {
+          alert('Ukuran berkas maksimal 2 MB agar dapat disimpan secara lokal di browser.');
+          e.target.value = '';
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          window.BOSStore.attachBeritaAcaraFile(targetId, {
+            name: file.name,
+            type: file.type,
+            size: file.size,
+            dataUrl: String(reader.result),
+            uploadedAt: new Date().toISOString(),
+          });
+          repState.ba.activeId = targetId;
+          window.BOSModals.toast(`Berita Acara bertanda tangan "${file.name}" berhasil diunggah.`);
+        };
+        reader.readAsDataURL(file);
+      });
+    });
+    root.querySelector('#ba-remove-file')?.addEventListener('click', () => {
+      if (repState.ba.activeId && confirm('Hapus berkas Berita Acara bertanda tangan dari arsip ini?')) {
+        window.BOSStore.removeBeritaAcaraFile(repState.ba.activeId);
+        window.BOSModals.toast('Berkas BA bertanda tangan dihapus.');
       }
     });
     root.querySelectorAll('[data-usl-meta]').forEach((el) => {

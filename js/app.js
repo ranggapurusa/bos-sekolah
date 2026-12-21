@@ -2,6 +2,7 @@
 (() => {
   const ROUTES = {
     dashboard: { view: () => window.BOSViews.dashboard, title: 'Ringkasan Keuangan BOS' },
+    catat: { view: () => window.BOSViews.catat, title: 'Catat Cepat Transaksi' },
     transaksi: { view: () => window.BOSViews.transaksi, title: 'Transaksi Kas (Debit & Kredit)' },
     'hutang-piutang': { view: () => window.BOSViews.hutang, title: 'Hutang & Piutang Sekolah' },
     anggaran: { view: () => window.BOSViews.anggaran, title: 'Anggaran RKAS' },
@@ -12,8 +13,20 @@
   let currentRoute = 'dashboard';
 
   function parseRoute() {
+    const pathClean = location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
+    if (pathClean === 'catat') return 'catat';
     const raw = (location.hash || '#dashboard').replace(/^#/, '').split('?')[0];
     return ROUTES[raw] ? raw : 'dashboard';
+  }
+
+  function navigateTo(route) {
+    if (route === 'catat') {
+      history.pushState({}, '', '/catat');
+    } else {
+      history.pushState({}, '', `/#${route}`);
+    }
+    renderCurrentView();
+    window.scrollTo({ top: 0, behavior: 'instant' });
   }
 
   function updateShellChrome() {
@@ -84,8 +97,23 @@
     });
     closeBtn?.addEventListener('click', closeMobileSidebar);
 
-    document.querySelectorAll('.nav-item').forEach((link) => {
-      link.addEventListener('click', closeMobileSidebar);
+    document.querySelectorAll('.nav-item[data-route]').forEach((link) => {
+      link.addEventListener('click', (e) => {
+        e.preventDefault();
+        closeMobileSidebar();
+        navigateTo(link.dataset.route);
+      });
+    });
+
+    // Global intercept for internal hash links when currently on /catat
+    document.addEventListener('click', (e) => {
+      const a = e.target.closest('a[href^="#"]');
+      if (!a || a.hasAttribute('data-route')) return;
+      const target = a.getAttribute('href').slice(1);
+      if (ROUTES[target] && location.pathname !== '/') {
+        e.preventDefault();
+        navigateTo(target);
+      }
     });
 
     // Global "+ Catat Transaksi" topbar CTA
@@ -119,6 +147,10 @@
     });
 
     window.addEventListener('hashchange', () => {
+      renderCurrentView();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+    window.addEventListener('popstate', () => {
       renderCurrentView();
       window.scrollTo({ top: 0, behavior: 'instant' });
     });

@@ -9,13 +9,16 @@ window.BOSStore = (() => {
       if (raw) {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.version === 1 && Array.isArray(parsed.transactions)) {
+          if (!Array.isArray(parsed.beritaAcara)) parsed.beritaAcara = [];
           return parsed;
         }
       }
     } catch (e) {
       console.warn('KasBOS: gagal memuat localStorage, menggunakan data bawaan.', e);
     }
-    return window.BOSData.createDefaultState();
+    const def = window.BOSData.createDefaultState();
+    def.beritaAcara = [];
+    return def;
   }
 
   let state = loadInitial();
@@ -437,8 +440,67 @@ window.BOSStore = (() => {
     notify();
   }
 
+  function nextBaCode() {
+    const yr = state.school.fiscalYear;
+    const list = state.beritaAcara || [];
+    const nums = list
+      .map((b) => Number(String(b.number || '').split('/')[0]))
+      .filter((n) => Number.isFinite(n));
+    const next = (nums.length ? Math.max(...nums) : 0) + 1;
+    return `${String(next).padStart(3, '0')}/BAST-BOS/${yr}`;
+  }
+
+  function addBeritaAcara(payload) {
+    state.beritaAcara = state.beritaAcara || [];
+    const ba = {
+      id: 'ba-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      number: (payload.number || '').trim() || nextBaCode(),
+      date: payload.date || state.today,
+      location: (payload.location || '').trim() || state.school.address,
+      kegiatan: (payload.kegiatan || '').trim(),
+      komponen: payload.komponen || '',
+      pemintaNama: (payload.pemintaNama || '').trim(),
+      pemintaJabatan: (payload.pemintaJabatan || '').trim(),
+      pemintaNip: (payload.pemintaNip || '').trim(),
+      penerimaNama: (payload.penerimaNama || '').trim(),
+      penerimaJabatan: (payload.penerimaJabatan || '').trim(),
+      penerimaNip: (payload.penerimaNip || '').trim(),
+      penyerahNama: (payload.penyerahNama || '').trim(),
+      notes: (payload.notes || '').trim(),
+      items: Array.isArray(payload.items) ? payload.items.map((r) => ({ ...r })) : [],
+      signedFile: null, // { name, type, size, dataUrl, uploadedAt }
+      createdAt: new Date().toISOString(),
+    };
+    state.beritaAcara.unshift(ba);
+    notify();
+    return ba;
+  }
+
+  function updateBeritaAcara(id, patch) {
+    state.beritaAcara = state.beritaAcara || [];
+    const idx = state.beritaAcara.findIndex((b) => b.id === id);
+    if (idx === -1) return null;
+    state.beritaAcara[idx] = { ...state.beritaAcara[idx], ...patch };
+    notify();
+    return state.beritaAcara[idx];
+  }
+
+  function attachBeritaAcaraFile(id, fileObj) {
+    return updateBeritaAcara(id, { signedFile: fileObj });
+  }
+
+  function removeBeritaAcaraFile(id) {
+    return updateBeritaAcara(id, { signedFile: null });
+  }
+
+  function deleteBeritaAcara(id) {
+    state.beritaAcara = (state.beritaAcara || []).filter((b) => b.id !== id);
+    notify();
+  }
+
   function resetDemoData() {
     state = window.BOSData.createDefaultState();
+    state.beritaAcara = [];
     notify();
   }
 
@@ -491,12 +553,18 @@ window.BOSStore = (() => {
     getComponentBreakdown,
     nextTxCode,
     nextDebtCode,
+    nextBaCode,
     addTransaction,
     updateTransaction,
     deleteTransaction,
     addDebt,
     recordDebtPayment,
     deleteDebt,
+    addBeritaAcara,
+    updateBeritaAcara,
+    attachBeritaAcaraFile,
+    removeBeritaAcaraFile,
+    deleteBeritaAcara,
     updateBudget,
     updateSchool,
     resetDemoData,
