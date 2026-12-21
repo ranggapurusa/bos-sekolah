@@ -10,7 +10,13 @@ window.BOSViews.pengaturan = (() => {
     const tb = s.timBos || { guru: '', komite: '', waliMurid: '' };
     const ob = state.openingBalances;
     const c = window.BOSStore.getJuknisCompliance();
+    const J = window.BOSData.JUKNIS_2026;
     const honorCapPct = s.status === 'swasta' ? 40 : 20;
+    const presets = J.unitCostPresets || [];
+    const matchedPreset = presets.find((p) => p.id === s.unitCostPreset && p.amount === Number(s.unitCost))
+      || presets.find((p) => p.amount === Number(s.unitCost));
+    const currentPresetId = matchedPreset ? matchedPreset.id : 'custom';
+    const presetGroups = Array.from(new Set(presets.map((p) => p.group)));
 
     root.innerHTML = `
       <div class="title-row">
@@ -28,6 +34,7 @@ window.BOSViews.pengaturan = (() => {
             <p>Digunakan untuk kop SPJ/Usulan serta perhitungan otomatis batas Juknis Permendikdasmen No. 8 Tahun 2026 (Pasal 25, 26, dan 42).</p>
             <div class="settings-summary">
               <div>Status &amp; Batas Honor: <strong>${s.status === 'swasta' ? 'Swasta' : 'Negeri'} (maks. ${honorCapPct}%)</strong></div>
+              <div>Satuan Biaya / Murid: <strong class="num">${F.rp(s.unitCost)}</strong></div>
               <div>Murid Dihitung: <strong class="num">${c.effectiveStudents} murid</strong>${c.pasal26Applied ? ` <span style="color:var(--positive)">(Pasal 26: riil ${c.rawStudents})</span>` : ''}</div>
               <div>Estimasi BOS Tahunan: <strong class="num">${F.rp(c.annualBosReguler)}</strong></div>
               <div>Per Tahap (50%): <strong class="num">${F.rp(c.annualBosReguler / 2)}</strong></div>
@@ -50,12 +57,25 @@ window.BOSViews.pengaturan = (() => {
               <label for="st-addr">Alamat Sekolah</label>
               <input class="input" id="st-addr" name="address" placeholder="Jl. ..., Kec. ..., Kab./Kota ..." value="${F.esc(s.address)}" />
             </div>
+            <div class="field">
+              <label for="st-status">Status Satuan Pendidikan (Pasal 42 ayat 4)</label>
+              <select class="input" id="st-status" name="status">
+                <option value="negeri" ${s.status !== 'swasta' ? 'selected' : ''}>Negeri — Batas Honor Maks. 20%</option>
+                <option value="swasta" ${s.status === 'swasta' ? 'selected' : ''}>Swasta / Masyarakat — Batas Honor Maks. 40%</option>
+              </select>
+            </div>
             <div class="field-row-2">
               <div class="field">
-                <label for="st-status">Status Satuan Pendidikan (Pasal 42 ayat 4)</label>
-                <select class="input" id="st-status" name="status">
-                  <option value="negeri" ${s.status !== 'swasta' ? 'selected' : ''}>Negeri — Batas Honor Maks. 20%</option>
-                  <option value="swasta" ${s.status === 'swasta' ? 'selected' : ''}>Swasta / Masyarakat — Batas Honor Maks. 40%</option>
+                <label for="st-unit-preset">Acuan Satuan Biaya (Kepmendikdasmen 1/P/2026)</label>
+                <select class="input" id="st-unit-preset" name="unitCostPreset">
+                  ${presetGroups.map((grp) => `
+                    <optgroup label="${F.esc(grp)}">
+                      ${presets.filter((p) => p.group === grp).map((p) => `
+                        <option value="${p.id}" ${currentPresetId === p.id ? 'selected' : ''}>${F.esc(p.label)}</option>
+                      `).join('')}
+                    </optgroup>
+                  `).join('')}
+                  <option value="custom" ${currentPresetId === 'custom' ? 'selected' : ''}>Sesuaikan Manual (BOS Salur / Daerah Lain)</option>
                 </select>
               </div>
               <div class="field">
@@ -63,6 +83,7 @@ window.BOSViews.pengaturan = (() => {
                 <input class="input num" id="st-unit" name="unitCost" type="number" min="0" step="10000" value="${s.unitCost}" />
               </div>
             </div>
+            <div class="hint" style="margin-top:-8px">Pasal 25 &amp; 72 Permendikdasmen 8/2026 · Satuan biaya majemuk ditetapkan per daerah dalam Kepmendikdasmen No. 1/P/2026 (SMP Kab. Pasuruan: Rp 1.130.000/murid/tahun).</div>
             <div class="field-row-2">
               <div class="field">
                 <label for="st-students">Jumlah Murid Ber-NISN (Dapodik 31 Agu)</label>
@@ -197,6 +218,21 @@ window.BOSViews.pengaturan = (() => {
       </div>
     `;
 
+    const presetSel = root.querySelector('#st-unit-preset');
+    const unitInput = root.querySelector('#st-unit');
+    presetSel?.addEventListener('change', () => {
+      const chosen = presets.find((p) => p.id === presetSel.value);
+      if (chosen && unitInput) {
+        unitInput.value = String(chosen.amount);
+      }
+    });
+    unitInput?.addEventListener('input', () => {
+      if (!presetSel) return;
+      const val = Number(unitInput.value);
+      const found = presets.find((p) => p.amount === val);
+      presetSel.value = found ? found.id : 'custom';
+    });
+
     root.querySelector('#settings-school-form')?.addEventListener('submit', (e) => {
       e.preventDefault();
       const fd = new FormData(e.target);
@@ -209,6 +245,7 @@ window.BOSViews.pengaturan = (() => {
         status: fd.get('status') === 'swasta' ? 'swasta' : 'negeri',
         isSpecial60: fd.get('isSpecial60') === 'on',
         students: Math.max(0, Number(fd.get('students'))),
+        unitCostPreset: String(fd.get('unitCostPreset') || 'custom'),
         unitCost: Math.max(0, Number(fd.get('unitCost'))),
       });
       window.BOSModals.toast('Identitas sekolah & ketentuan Juknis BOS 2026 tersimpan.');

@@ -19,6 +19,7 @@ window.BOSViews.anggaran = (() => {
               <li><strong style="color:var(--navy-900)">Pembayaran Honor (07.12):</strong> <strong>Maksimal 20%</strong> (Satuan Pendidikan Negeri) atau <strong>40%</strong> (Swasta/Masyarakat).</li>
               <li><strong style="color:var(--navy-900)">Syarat Penerima Honor (Pasal 43):</strong> Guru — ${F.esc(J.honorRequirements.guru)} Tendik — ${F.esc(J.honorRequirements.tendik)}</li>
               <li><strong style="color:var(--navy-900)">Aturan 60 Murid (Pasal 26):</strong> SLB, Sekolah Terintegrasi (Satu Atap), dan Daerah Khusus dengan murid &lt; 60 dihitung <strong>60 murid</strong>.</li>
+              <li><strong style="color:var(--navy-900)">Satuan Biaya BOS Reguler (Pasal 25 &amp; 72):</strong> Ditetapkan majemuk per daerah oleh Menteri (<strong>Kepmendikdasmen No. 1/P/2026</strong>). Untuk Kab. Pasuruan: SD Rp 920.000, SMP Rp 1.130.000, SMA Rp 1.540.000, SMK Rp 1.640.000, SLB Rp 3.590.000 per murid/tahun.</li>
             </ul>
           </div>
 

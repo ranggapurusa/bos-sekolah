@@ -11,7 +11,22 @@ window.BOSData = (() => {
   const JUKNIS_2026 = {
     regulation: 'Permendikdasmen No. 8 Tahun 2026',
     enacted: '6 Februari 2026 (BNRI 2026 No. 89)',
+    unitCostRegulation: 'Kepmendikdasmen No. 1/P/2026 (Pasal 25 & 72 Permendikdasmen 8/2026)',
     principles: ['Fleksibel', 'Efektif', 'Efisien', 'Akuntabel', 'Transparan'],
+    unitCostPresets: [
+      // Kab. Pasuruan — Satuan Biaya Majemuk TA 2026 (Kepmendikdasmen No. 1/P/2026)
+      { id: 'smp_pasuruan', group: 'Kabupaten Pasuruan (Majemuk TA 2026)', level: 'SMP', label: 'SMP — Kab. Pasuruan (Rp 1.130.000)', amount: 1130000 },
+      { id: 'sd_pasuruan', group: 'Kabupaten Pasuruan (Majemuk TA 2026)', level: 'SD', label: 'SD — Kab. Pasuruan (Rp 920.000)', amount: 920000 },
+      { id: 'sma_pasuruan', group: 'Kabupaten Pasuruan (Majemuk TA 2026)', level: 'SMA', label: 'SMA — Kab. Pasuruan (Rp 1.540.000)', amount: 1540000 },
+      { id: 'smk_pasuruan', group: 'Kabupaten Pasuruan (Majemuk TA 2026)', level: 'SMK', label: 'SMK — Kab. Pasuruan (Rp 1.640.000)', amount: 1640000 },
+      { id: 'slb_pasuruan', group: 'Kabupaten Pasuruan (Majemuk TA 2026)', level: 'SLB', label: 'SLB — Kab. Pasuruan (Rp 3.590.000)', amount: 3590000 },
+      // Batas Dasar Nasional BOS Reguler
+      { id: 'sd_nasional', group: 'Satuan Biaya Dasar Nasional', level: 'SD', label: 'SD — Dasar Nasional (Rp 900.000)', amount: 900000 },
+      { id: 'smp_nasional', group: 'Satuan Biaya Dasar Nasional', level: 'SMP', label: 'SMP — Dasar Nasional (Rp 1.100.000)', amount: 1100000 },
+      { id: 'sma_nasional', group: 'Satuan Biaya Dasar Nasional', level: 'SMA', label: 'SMA — Dasar Nasional (Rp 1.500.000)', amount: 1500000 },
+      { id: 'smk_nasional', group: 'Satuan Biaya Dasar Nasional', level: 'SMK', label: 'SMK — Dasar Nasional (Rp 1.600.000)', amount: 1600000 },
+      { id: 'slb_nasional', group: 'Satuan Biaya Dasar Nasional', level: 'SLB', label: 'SLB — Dasar Nasional (Rp 3.500.000)', amount: 3500000 },
+    ],
     limits: {
       perpusMinShare: 0.10,       // Pasal 42(2): wajib paling sedikit 10% BOS Reguler untuk penyediaan buku
       sarprasMaxShare: 0.20,      // Pasal 42(3): paling banyak 20% BOS Reguler (rusak ringan nonstruktural)
@@ -126,7 +141,8 @@ window.BOSData = (() => {
         isSpecial60: true, // Pasal 26(1): Sekolah Terintegrasi (Satu Atap) / SLB / Daerah Khusus (<60 dihitung 60 murid)
         fiscalYear: 2026,
         students: 0,
-        unitCost: 0,
+        unitCostPreset: 'smp_pasuruan', // Kepmendikdasmen No. 1/P/2026 (SMP Kab. Pasuruan)
+        unitCost: 1130000,
         bankName: '',
         bankAccount: '',
         bankAccountName: '', // Pasal 33(1): harus sesuai Dapodik & diawali NPSN

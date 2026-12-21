@@ -17,6 +17,11 @@ window.BOSStore = (() => {
             ...(parsed.school || {}),
             timBos: { ...def.school.timBos, ...((parsed.school && parsed.school.timBos) || {}) },
           };
+          // Otomatis isi satuan biaya resmi Kepmendikdasmen 1/P/2026 jika sebelumnya masih 0
+          if (!Number(parsed.school.unitCost)) {
+            parsed.school.unitCost = def.school.unitCost;
+            parsed.school.unitCostPreset = def.school.unitCostPreset;
+          }
           parsed.budgets = { ...def.budgets, ...(parsed.budgets || {}) };
           return parsed;
         }
