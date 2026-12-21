@@ -1271,12 +1271,18 @@ window.BOSViews.laporan = (() => {
 
   function renderUsulanStandalone(root) {
     const state = window.BOSStore.getState();
+    // Standalone /usulan link is always Digital-only with > 10 item rows by default
+    repState.usulan.mode = 'digital';
+    if (repState.usulan.rowCount < 12) {
+      repState.usulan.rowCount = 12;
+      ensureUsulanRows(12);
+    }
 
     root.innerHTML = `
       <div class="title-row no-print">
         <div class="title-left">
           <h1>Formulir Usulan Kebutuhan</h1>
-          <p class="sub">${F.esc(state.school.name)} · Cetak blangko kosong atau isi digital, lalu cetak/simpan sebagai PDF</p>
+          <p class="sub">${F.esc(state.school.name)} · Isi kebutuhan barang/jasa secara digital, lalu cetak atau simpan sebagai PDF</p>
         </div>
         <div class="title-actions">
           <button type="button" class="btn" id="usl-standalone-copy">Salin Link</button>
@@ -1286,19 +1292,16 @@ window.BOSViews.laporan = (() => {
       </div>
 
       <div class="filters-bar no-print">
-        <div class="segmented" role="group" aria-label="Pilih mode formulir">
-          <button type="button" data-usl-mode="blank" aria-pressed="${repState.usulan.mode === 'blank'}">Format Kosong (Cetak)</button>
-          <button type="button" data-usl-mode="digital" aria-pressed="${repState.usulan.mode === 'digital'}">Isi Digital</button>
-        </div>
         <select class="input toolbar-ctrl" id="usl-row-count" aria-label="Jumlah baris barang">
-          ${[8, 10, 12, 15].map((n) => `<option value="${n}" ${repState.usulan.rowCount === n ? 'selected' : ''}>${n} baris rincian</option>`).join('')}
+          ${[12, 15, 20, 25].map((n) => `<option value="${n}" ${repState.usulan.rowCount === n ? 'selected' : ''}>${n} baris rincian</option>`).join('')}
         </select>
+        <button type="button" class="btn sm" id="usl-add-row">+ Tambah Baris</button>
         <label class="check-item" style="font-size:13px;color:var(--muted)">
           <input type="checkbox" id="usl-include-kop" ${repState.usulan.includeKop ? 'checked' : ''} />
           <span>Sertakan kop &amp; pejabat sekolah</span>
         </label>
         <span class="spacer"></span>
-        ${repState.usulan.mode === 'digital' ? '<button type="button" class="btn sm" id="usl-clear-btn">Kosongkan Form</button>' : ''}
+        <button type="button" class="btn sm" id="usl-clear-btn">Kosongkan Form</button>
         <span class="stamp">Siap cetak kertas A4 portrait</span>
       </div>
 
@@ -1333,14 +1336,13 @@ window.BOSViews.laporan = (() => {
       window.BOSModals.toast('Formulir Usulan Kebutuhan (.csv) berhasil diunduh.');
     });
 
-    root.querySelectorAll('[data-usl-mode]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        repState.usulan.mode = btn.dataset.uslMode;
-        renderUsulanStandalone(root);
-      });
+    root.querySelector('#usl-add-row')?.addEventListener('click', () => {
+      repState.usulan.rowCount += 1;
+      ensureUsulanRows(repState.usulan.rowCount);
+      renderUsulanStandalone(root);
     });
     root.querySelector('#usl-row-count')?.addEventListener('change', (e) => {
-      repState.usulan.rowCount = Number(e.target.value) || 10;
+      repState.usulan.rowCount = Number(e.target.value) || 12;
       ensureUsulanRows(repState.usulan.rowCount);
       renderUsulanStandalone(root);
     });
