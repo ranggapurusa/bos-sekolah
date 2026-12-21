@@ -1,4 +1,4 @@
-// KasBOS — Reactive Store with localStorage Persistence & Arithmetic Reconciliation
+// JAGABOS — Reactive Store with localStorage Persistence & Arithmetic Reconciliation
 window.BOSStore = (() => {
   const STORAGE_KEY = 'kasbos_sekolah_v1';
   const listeners = new Set();
@@ -14,7 +14,7 @@ window.BOSStore = (() => {
         }
       }
     } catch (e) {
-      console.warn('KasBOS: gagal memuat localStorage, menggunakan data bawaan.', e);
+      console.warn('JAGABOS: gagal memuat localStorage, menggunakan data bawaan.', e);
     }
     const def = window.BOSData.createDefaultState();
     def.beritaAcara = [];
@@ -27,7 +27,7 @@ window.BOSStore = (() => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch (e) {
-      console.warn('KasBOS: gagal menyimpan ke localStorage.', e);
+      console.warn('JAGABOS: gagal menyimpan ke localStorage.', e);
     }
   }
 
@@ -506,7 +506,7 @@ window.BOSStore = (() => {
 
   function importBackup(jsonObj) {
     if (!jsonObj || !Array.isArray(jsonObj.transactions) || !Array.isArray(jsonObj.debts)) {
-      throw new Error('Format berkas cadangan KasBOS tidak valid.');
+      throw new Error('Format berkas cadangan JAGABOS tidak valid.');
     }
     state = { ...window.BOSData.createDefaultState(), ...jsonObj, version: 1 };
     notify();
@@ -519,19 +519,19 @@ window.BOSStore = (() => {
     const lastRunning = ledger.length ? ledger[ledger.length - 1].runningBalance : b.openingTotal;
     console.assert(
       b.openingTotal + b.totalDebit - b.totalKredit === b.totalCash,
-      'KasBOS assert: opening + debit - kredit must equal totalCash',
+      'JAGABOS assert: opening + debit - kredit must equal totalCash',
       { expected: b.openingTotal + b.totalDebit - b.totalKredit, actual: b.totalCash }
     );
     console.assert(
       lastRunning === b.totalCash,
-      'KasBOS assert: final running balance must equal totalCash',
+      'JAGABOS assert: final running balance must equal totalCash',
       { lastRunning, totalCash: b.totalCash }
     );
     const comp = getComponentBreakdown('all');
     const sumCompSpent = comp.rows.reduce((s, r) => s + r.spent, 0);
     console.assert(
       sumCompSpent === b.totalKredit,
-      'KasBOS assert: component spend must sum to totalKredit',
+      'JAGABOS assert: component spend must sum to totalKredit',
       { sumCompSpent, totalKredit: b.totalKredit }
     );
   }

@@ -1,4 +1,4 @@
-// KasBOS — Main Application Router & Shell Controller
+// JAGABOS — Main Application Router & Shell Controller
 (() => {
   const ROUTES = {
     dashboard: { view: () => window.BOSViews.dashboard, title: 'Ringkasan Keuangan BOS' },
@@ -72,7 +72,7 @@
     document.body.dataset.page = currentRoute;
     updateShellChrome();
     const entry = ROUTES[currentRoute];
-    document.title = `${entry.title} — KasBOS`;
+    document.title = `${entry.title} — JAGABOS`;
     entry.view().render(root);
   }
 

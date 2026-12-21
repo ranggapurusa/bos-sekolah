@@ -1,4 +1,4 @@
-// KasBOS — Pengaturan Identitas Sekolah, Saldo Awal & Cadangan Data
+// JAGABOS — Pengaturan Identitas Sekolah, Saldo Awal & Cadangan Data
 window.BOSViews = window.BOSViews || {};
 
 window.BOSViews.pengaturan = (() => {
@@ -131,7 +131,7 @@ window.BOSViews.pengaturan = (() => {
           <div class="settings-panel form-stack">
             <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
               <div>
-                <div class="cell-main">Cadangkan Data KasBOS (.json)</div>
+                <div class="cell-main">Cadangkan Data JAGABOS (.json)</div>
                 <div class="cell-sub">${state.transactions.length} transaksi · ${state.debts.length} hutang/piutang · 8 pos RKAS</div>
               </div>
               <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -192,7 +192,7 @@ window.BOSViews.pengaturan = (() => {
 
     root.querySelector('#btn-export-json')?.addEventListener('click', () => {
       const snap = JSON.stringify(window.BOSStore.getState(), null, 2);
-      F.downloadFile(`KasBOS-Backup-${s.npsn}-${s.fiscalYear}.json`, snap, 'application/json;charset=utf-8');
+      F.downloadFile(`JAGABOS-Backup-${s.npsn}-${s.fiscalYear}.json`, snap, 'application/json;charset=utf-8');
       window.BOSModals.toast('Berkas cadangan JSON berhasil diunduh.');
     });
 
@@ -203,7 +203,7 @@ window.BOSViews.pengaturan = (() => {
       reader.onload = () => {
         try {
           window.BOSStore.importBackup(JSON.parse(String(reader.result)));
-          window.BOSModals.toast('Data cadangan KasBOS berhasil dipulihkan.');
+          window.BOSModals.toast('Data cadangan JAGABOS berhasil dipulihkan.');
         } catch (err) {
           alert(err.message || 'Gagal membaca berkas JSON.');
         }
@@ -212,7 +212,7 @@ window.BOSViews.pengaturan = (() => {
     });
 
     root.querySelector('#btn-reset-demo')?.addEventListener('click', () => {
-      if (confirm('Kembalikan seluruh data KasBOS ke data contoh awal SMP Negeri 14 Bandung TA 2026?')) {
+      if (confirm('Kembalikan seluruh data JAGABOS ke data contoh awal SMP Negeri 14 Bandung TA 2026?')) {
         window.BOSStore.resetDemoData();
         window.BOSModals.toast('Data contoh TA 2026 berhasil dimuat ulang.');
       }
