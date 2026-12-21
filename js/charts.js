@@ -543,26 +543,31 @@ window.BOSCharts = (() => {
     el.appendChild(ol);
   }
 
-  // 6. Bullet Chart: Proporsi Realisasi vs Batas Regulasi Juknis BOS
+  // 6. Bullet Chart: Proporsi Realisasi vs Batas/Wajib Minimal Regulasi Juknis BOS 2026
   function bullet(el, rows) {
     el.innerHTML = '';
     const ul = document.createElement('ul');
     ul.style.cssText = 'list-style:none;margin:0;padding:0;display:grid;gap:14px;font-variant-numeric:tabular-nums';
-    const maxScale = Math.max(0.30, ...rows.map((r) => Math.max(r.value, r.target) * 1.25));
+    const maxScale = Math.max(0.30, ...rows.map((r) => Math.max(r.value, r.target) * 1.2));
 
     for (const r of rows) {
-      const over = r.isCap && r.value > r.target;
+      const overCap = r.isCap && r.value > r.target;
+      const underMin = r.isMin && r.value < r.target;
+      const barCol = overCap ? 'var(--negative)' : (r.isMin && r.value >= r.target) ? 'var(--positive)' : 'var(--chart-1)';
+      const valCol = overCap ? 'var(--negative)' : underMin ? 'var(--warning)' : (r.isMin ? 'var(--positive)' : 'var(--navy-900)');
+      const refWord = r.isCap ? 'maks.' : r.isMin ? 'min. wajib' : 'target';
+
       const li = document.createElement('li');
-      li.style.cssText = 'display:grid;grid-template-columns:minmax(130px,34%) 1fr auto;align-items:center;gap:12px;font-size:13px';
+      li.style.cssText = 'display:grid;grid-template-columns:minmax(140px,36%) 1fr auto;align-items:center;gap:12px;font-size:13px';
       li.innerHTML = `
         <span style="color:var(--navy-900);font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${window.BOSFormat.esc(r.label)}</span>
         <span style="position:relative;height:10px;background:var(--rule);border-radius:3px">
-          <span style="position:absolute;inset:0 auto 0 0;width:${Math.min(100, (r.value / maxScale) * 100).toFixed(1)}%;background:${over ? 'var(--negative)' : 'var(--chart-1)'};border-radius:3px"></span>
-          <span title="Batas / target ${window.BOSFormat.pct(r.target, 0)}" style="position:absolute;top:-4px;bottom:-4px;left:${Math.min(100, (r.target / maxScale) * 100).toFixed(1)}%;width:2px;margin-left:-1px;background:var(--navy-950)"></span>
+          <span style="position:absolute;inset:0 auto 0 0;width:${Math.min(100, (r.value / maxScale) * 100).toFixed(1)}%;background:${barCol};border-radius:3px"></span>
+          <span title="${refWord} ${window.BOSFormat.pct(r.target, 0)}" style="position:absolute;top:-4px;bottom:-4px;left:${Math.min(100, (r.target / maxScale) * 100).toFixed(1)}%;width:2px;margin-left:-1px;background:var(--navy-950)"></span>
         </span>
         <span style="white-space:nowrap;font-size:12.5px">
-          <strong style="color:${over ? 'var(--negative)' : 'var(--navy-900)'};font-weight:600">${window.BOSFormat.pct(r.value, 1)}</strong>
-          <span style="color:var(--muted)"> / ${r.isCap ? 'maks.' : 'target'} ${window.BOSFormat.pct(r.target, 0)}</span>
+          <strong style="color:${valCol};font-weight:600">${window.BOSFormat.pct(r.value, 1)}</strong>
+          <span style="color:var(--muted)"> / ${refWord} ${window.BOSFormat.pct(r.target, 0)}</span>
         </span>
       `;
       ul.appendChild(li);

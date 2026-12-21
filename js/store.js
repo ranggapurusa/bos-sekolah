@@ -11,6 +11,13 @@ window.BOSStore = (() => {
         if (parsed && parsed.version === 2 && Array.isArray(parsed.transactions)) {
           if (!Array.isArray(parsed.beritaAcara)) parsed.beritaAcara = [];
           if (!Array.isArray(parsed.usulanList)) parsed.usulanList = [];
+          const def = window.BOSData.createDefaultState();
+          parsed.school = {
+            ...def.school,
+            ...(parsed.school || {}),
+            timBos: { ...def.school.timBos, ...((parsed.school && parsed.school.timBos) || {}) },
+          };
+          parsed.budgets = { ...def.budgets, ...(parsed.budgets || {}) };
           return parsed;
         }
       }
@@ -295,6 +302,84 @@ window.BOSStore = (() => {
       totalCommitted,
       totalRemaining: totalPlanned - totalSpent - totalCommitted,
       absorptionRatio: totalPlanned > 0 ? totalSpent / totalPlanned : 0,
+    };
+  }
+
+  // Real-time Juknis Compliance Evaluation (Permendikdasmen No. 8 Tahun 2026)
+  function getJuknisCompliance() {
+    const s = state.school;
+    const L = window.BOSData.JUKNIS_2026.limits;
+    const rawStudents = Math.max(0, Number(s.students) || 0);
+    const effectiveStudents = (s.isSpecial60 && rawStudents > 0 && rawStudents < L.minStudentsSpecial)
+      ? L.minStudentsSpecial
+      : rawStudents;
+    const pasal26Applied = Boolean(s.isSpecial60 && rawStudents > 0 && rawStudents < L.minStudentsSpecial);
+    const annualBosReguler = effectiveStudents * (Number(s.unitCost) || 0);
+
+    const compData = getComponentBreakdown('all');
+    const baseAlloc = annualBosReguler > 0 ? annualBosReguler : compData.totalPlanned;
+    const denom = baseAlloc > 0 ? baseAlloc : 0;
+
+    const byId = (id) => compData.rows.find((r) => r.id === id) || { planned: 0, spent: 0, committed: 0 };
+    const perpus = byId('02.02');
+    const sarpras = byId('05.08');
+    const honor = byId('07.12');
+
+    const honorCap = s.status === 'swasta' ? L.honorMaxSwasta : L.honorMaxNegeri;
+    const perpusShare = denom > 0 ? perpus.spent / denom : 0;
+    const perpusPlanShare = denom > 0 ? perpus.planned / denom : 0;
+    const sarprasShare = denom > 0 ? sarpras.spent / denom : 0;
+    const sarprasPlanShare = denom > 0 ? sarpras.planned / denom : 0;
+    const honorShare = denom > 0 ? honor.spent / denom : 0;
+    const honorPlanShare = denom > 0 ? honor.planned / denom : 0;
+
+    // Pasal 58(2): Realisasi minimal 50% dana Tahap I untuk syarat salur Tahap II
+    const t1 = getPeriodTotals('tahap1');
+    const tahap1Base = t1.debit > 0 ? t1.debit : (annualBosReguler > 0 ? annualBosReguler / 2 : 0);
+    const tahap1RealisasiRatio = tahap1Base > 0 ? t1.kredit / tahap1Base : 0;
+
+    // Pasal 33(1): Nama rekening harus diawali NPSN
+    const npsnClean = (s.npsn || '').trim();
+    const accNameClean = (s.bankAccountName || '').trim();
+    const rekeningOk = Boolean(npsnClean && accNameClean && accNameClean.startsWith(npsnClean));
+
+    // Pasal 65(2)-(3): Kelengkapan Tim BOS (Kepala Sekolah, Bendahara, Guru, Komite, Wali Murid)
+    const tb = s.timBos || {};
+    const timComplete = Boolean(s.principal && s.treasurer && tb.guru && tb.komite && tb.waliMurid);
+
+    const issues = [];
+    if (denom > 0 && honorShare > honorCap) {
+      issues.push({ level: 'neg', text: `Honor Non-ASN melebihi batas ${(honorCap * 100).toFixed(0)}% (Pasal 42 ayat 4)` });
+    }
+    if (denom > 0 && sarprasShare > L.sarprasMaxShare) {
+      issues.push({ level: 'neg', text: 'Pemeliharaan Sarpras melebihi batas 20% (Pasal 42 ayat 3)' });
+    }
+    if (denom > 0 && compData.totalSpent > 0 && perpusShare < L.perpusMinShare) {
+      issues.push({ level: 'warn', text: 'Belanja Perpustakaan/Buku belum mencapai wajib minimal 10% (Pasal 42 ayat 2)' });
+    }
+
+    return {
+      rawStudents,
+      effectiveStudents,
+      pasal26Applied,
+      annualBosReguler,
+      baseAlloc,
+      honorCap,
+      sarprasCap: L.sarprasMaxShare,
+      perpusMin: L.perpusMinShare,
+      perpusShare,
+      perpusPlanShare,
+      sarprasShare,
+      sarprasPlanShare,
+      honorShare,
+      honorPlanShare,
+      tahap1Base,
+      tahap1Kredit: t1.kredit,
+      tahap1RealisasiRatio,
+      tahap1Eligible: tahap1Base > 0 && tahap1RealisasiRatio >= L.tahap1MinRealisasi,
+      rekeningOk,
+      timComplete,
+      issues,
     };
   }
 
@@ -632,6 +717,7 @@ window.BOSStore = (() => {
     getMonthlyCashflow,
     getDebtSummary,
     getComponentBreakdown,
+    getJuknisCompliance,
     nextTxCode,
     nextDebtCode,
     nextBaCode,

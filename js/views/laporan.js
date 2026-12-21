@@ -23,7 +23,7 @@ window.BOSViews.laporan = (() => {
         dibutuhkan: '',
         komponen: '',
         kegiatan: '',
-        sumber: 'BOSP Reguler',
+        sumber: 'BOS Reguler',
         prioritas: 'Rutin',
         urgensi: '',
       },
@@ -428,8 +428,8 @@ window.BOSViews.laporan = (() => {
         </select>`;
 
     const sumberHtml = isBlank
-      ? `<div class="check-row">${renderCheckbox('BOSP Reguler', false)}${renderCheckbox('SilPA', false)}${renderCheckbox('Lainnya', false)}</div>`
-      : `<div class="check-row">${renderInteractiveCheck('sumber', 'BOSP Reguler', u.meta.sumber)}${renderInteractiveCheck('sumber', 'SilPA', u.meta.sumber)}${renderInteractiveCheck('sumber', 'Lainnya', u.meta.sumber)}</div>`;
+      ? `<div class="check-row">${renderCheckbox('BOS Reguler', false)}${renderCheckbox('BOS Kinerja', false)}${renderCheckbox('BOS Afirmasi', false)}${renderCheckbox('SilPA', false)}</div>`
+      : `<div class="check-row">${renderInteractiveCheck('sumber', 'BOS Reguler', u.meta.sumber)}${renderInteractiveCheck('sumber', 'BOS Kinerja', u.meta.sumber)}${renderInteractiveCheck('sumber', 'BOS Afirmasi', u.meta.sumber)}${renderInteractiveCheck('sumber', 'SilPA', u.meta.sumber)}</div>`;
 
     const prioritasHtml = isBlank
       ? `<div class="check-row">${renderCheckbox('Rutin', false)}${renderCheckbox('Mendesak', false)}${renderCheckbox('Prioritas', false)}</div>`
@@ -617,7 +617,7 @@ window.BOSViews.laporan = (() => {
             ${renderCheckbox('Referensi harga / SIPLah', false)}
             <span>Lainnya: ........................</span>
           </div>
-          <span>Arsip Keuangan BOS · USUL-BOS-${yr}</span>
+          <span>Acuan Permendikdasmen No. 8 Tahun 2026 (Ps. 42 &amp; Ps. 66) · USUL-BOS-${yr}</span>
         </div>
       </article>
     `;
@@ -661,7 +661,7 @@ window.BOSViews.laporan = (() => {
 
     const reportMeta = {
       bku: { title: 'Buku Kas Umum (BKU) — Format BOS-K3', subtitle: 'Catatan kronologis seluruh transaksi penerimaan (Debit) dan pengeluaran (Kredit)' },
-      k7: { title: 'Rekapitulasi Realisasi Penggunaan Dana BOSP (Format K7)', subtitle: 'Perbandingan pagu RKAS terhadap realisasi belanja per 8 komponen standar' },
+      k7: { title: 'Rekapitulasi Realisasi Penggunaan Dana BOSP (Format K7)', subtitle: 'Perbandingan pagu RKAS terhadap realisasi belanja per 10 komponen BOS Reguler (Permendikdasmen No. 8 Tahun 2026)' },
       hutang: { title: 'Daftar Kewajiban Hutang & Piutang Sekolah', subtitle: 'Rekapitulasi tagihan rekanan belum lunas dan uang muka kegiatan untuk audit akhir periode' },
       rekonsiliasi: { title: 'Berita Acara Rekonsiliasi Kas & Pajak BOSP', subtitle: 'Penutupan kas Bank BJB Giro, Kas Tunai Bendahara, serta pungutan PPN/PPh' },
       usulan: { title: 'Format Pengusulan Kebutuhan Barang / Jasa', subtitle: 'Formulir pengajuan kosong siap cetak atau isi digital' },
@@ -752,7 +752,7 @@ window.BOSViews.laporan = (() => {
                 </tr>
               `).join('')}
               <tr style="background:var(--sand-well);font-weight:600">
-                <td colspan="2">Total Realisasi 8 Komponen BOSP</td>
+                <td colspan="2">Total Realisasi 10 Komponen BOS Reguler</td>
                 <td class="n num">${F.rp(compData.totalPlanned)}</td>
                 <td class="n num">${F.rp(compData.totalSpent)}</td>
                 <td class="n num">${F.rp(compData.totalCommitted)}</td>
@@ -1019,7 +1019,7 @@ window.BOSViews.laporan = (() => {
       if (confirm('Kosongkan seluruh isian formulir usulan kebutuhan?')) {
         repState.usulan.meta = {
           nomor: '', nama: '', jabatan: '', penerimaNama: '', penerimaJabatan: '', tanggal: '', dibutuhkan: '',
-          komponen: '', kegiatan: '', sumber: 'BOSP Reguler', prioritas: 'Rutin', urgensi: '',
+          komponen: '', kegiatan: '', sumber: 'BOS Reguler', prioritas: 'Rutin', urgensi: '',
         };
         repState.usulan.rows = makeEmptyRows(repState.usulan.rowCount);
         render(root);
@@ -1562,7 +1562,7 @@ window.BOSViews.laporan = (() => {
       // Reset draft form and display printable PDF archive receipt
       repState.usulan.meta = {
         nomor: '', nama: '', jabatan: '', penerimaNama: '', penerimaJabatan: '', tanggal: '', dibutuhkan: '',
-        komponen: '', kegiatan: '', sumber: 'BOSP Reguler', prioritas: 'Rutin', urgensi: '',
+        komponen: '', kegiatan: '', sumber: 'BOS Reguler', prioritas: 'Rutin', urgensi: '',
       };
       repState.usulan.rows = makeEmptyRows(repState.usulan.rowCount);
       repState.usulan.lastSaved = { ...saved, _syncedOnline: syncedOnline };
@@ -1619,7 +1619,7 @@ window.BOSViews.laporan = (() => {
       if (confirm('Kosongkan seluruh isian formulir usulan kebutuhan?')) {
         repState.usulan.meta = {
           nomor: '', nama: '', jabatan: '', penerimaNama: '', penerimaJabatan: '', tanggal: '', dibutuhkan: '',
-          komponen: '', kegiatan: '', sumber: 'BOSP Reguler', prioritas: 'Rutin', urgensi: '',
+          komponen: '', kegiatan: '', sumber: 'BOS Reguler', prioritas: 'Rutin', urgensi: '',
         };
         repState.usulan.rows = makeEmptyRows(repState.usulan.rowCount);
         renderUsulanStandalone(root);

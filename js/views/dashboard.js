@@ -183,7 +183,7 @@ window.BOSViews.dashboard = (() => {
           <div id="dash-rkas-plan"></div>
           <div class="panel-foot">
             <span>Sisa pagu bebas: <strong class="num" style="color:var(--navy-900)">${F.rpCompact(fullComp.totalRemaining)}</strong></span>
-            <a href="#anggaran" class="card-link">Semua 8 komponen</a>
+            <a href="#anggaran" class="card-link">Semua 10 komponen</a>
           </div>
         </article>
       </section>

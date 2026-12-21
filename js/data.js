@@ -1,4 +1,4 @@
-// JAGABOS — Reference Data & Clean Empty Default State (SMPN 3 Pasrepan Satu Atap)
+// JAGABOS — Reference Data & Juknis Permendikdasmen No. 8 Tahun 2026 (SMPN 3 Pasrepan Satu Atap)
 window.BOSData = (() => {
   const REFERENCE_TODAY = new Date().toISOString().slice(0, 10);
 
@@ -7,17 +7,110 @@ window.BOSData = (() => {
     { id: 'tunai', name: 'Kas Tunai Bendahara', short: 'Kas Tunai', number: 'BRANKAS-01' },
   ];
 
-  // 8 Komponen Utama BOSP Reguler (Permendikbudristek)
+  // Referensi Resmi Permendikdasmen Nomor 8 Tahun 2026 (diundangkan 6 Februari 2026)
+  const JUKNIS_2026 = {
+    regulation: 'Permendikdasmen No. 8 Tahun 2026',
+    enacted: '6 Februari 2026 (BNRI 2026 No. 89)',
+    principles: ['Fleksibel', 'Efektif', 'Efisien', 'Akuntabel', 'Transparan'],
+    limits: {
+      perpusMinShare: 0.10,       // Pasal 42(2): wajib paling sedikit 10% BOS Reguler untuk penyediaan buku
+      sarprasMaxShare: 0.20,      // Pasal 42(3): paling banyak 20% BOS Reguler (rusak ringan nonstruktural)
+      honorMaxNegeri: 0.20,       // Pasal 42(4)a: paling banyak 20% untuk Satuan Pendidikan negeri
+      honorMaxSwasta: 0.40,       // Pasal 42(4)b: paling banyak 40% untuk Satuan Pendidikan masyarakat/swasta
+      tahap1MinRealisasi: 0.50,   // Pasal 58(2): syarat salur Tahap II minimal realisasi 50% Tahap I
+      minStudentsSpecial: 60,     // Pasal 26(1): SLB, Sekolah Terintegrasi (Satu Atap), Daerah Khusus < 60 dihitung 60 murid
+    },
+    deadlines: [
+      { label: 'Laporan Realisasi Tahap I', due: 'Paling lambat 31 Juli', note: 'Syarat salur Tahap II: realisasi min. 50% Tahap I (Pasal 56 & 58). Telat: -2% (Agu), -3% (Sep), -4% (1–25 Okt), lewat 25 Okt tidak salur Tahap II.' },
+      { label: 'Laporan Realisasi Keseluruhan (1 TA)', due: 'Paling lambat 31 Januari TA berikutnya', note: 'Meliputi realisasi 1 TA, laporan sisa dana, & penyelesaian PBJ (Pasal 56–57). Telat: -2% (Feb), -3% (Mar), -4% (1 Apr–25 Jun), lewat 25 Jun tidak salur.' },
+      { label: 'Pemutakhiran Data Dapodik', due: 'Paling lambat 31 Agustus TA sebelumnya', note: 'Dasar penetapan penerima & jumlah Murid ber-NISN (Pasal 9 & 25).' },
+    ],
+    honorRequirements: {
+      guru: 'Non-ASN, tercatat di Aplikasi Dapodik, memiliki NUPTK, dan belum mendapatkan Tunjangan Profesi Guru (Pasal 43 ayat 2).',
+      tendik: 'Non-ASN dan ditugaskan oleh Kepala Sekolah dibuktikan dengan surat penugasan atau SK (Pasal 43 ayat 3).',
+    },
+    prohibitions: [
+      'Transfer Dana BOSP ke rekening pribadi atau lainnya untuk kepentingan selain penggunaan dana (Pasal 66 ayat 1 huruf a).',
+      'Membungakan Dana BOSP untuk kepentingan pribadi (huruf b).',
+      'Meminjamkan Dana BOSP kepada pihak lain (huruf c).',
+      'Membeli perangkat lunak pelaporan keuangan Dana BOSP atau sejenisnya (huruf d).',
+      'Menyewa aplikasi pendataan atau aplikasi daring penerimaan Murid baru (huruf e).',
+      'Membiayai kegiatan yang tidak menjadi prioritas Satuan Pendidikan (huruf f).',
+      'Membiayai kegiatan dengan mekanisme iuran (huruf g).',
+      'Membiayai kebutuhan pribadi pendidik, tenaga kependidikan, dan/atau Murid (huruf h).',
+      'Memelihara prasarana dengan kategori kerusakan sedang dan berat (huruf i).',
+      'Membangun gedung atau ruangan baru (huruf j).',
+      'Membeli instrumen investasi (huruf k).',
+      'Membiayai pelatihan/sosialisasi/pendampingan program BOSP yang diselenggarakan pihak selain Dinas/Kementerian (huruf l).',
+      'Membiayai kegiatan yang telah dibiayai secara penuh oleh sumber lain yang sah (huruf m).',
+      'Menggunakan Dana BOSP untuk kepentingan pribadi atau kelompok tertentu (huruf n).',
+      'Menjadi distributor atau pengecer bahan pembelajaran, buku, APE, dan/atau peralatan lainnya kepada sekolah/Murid (huruf o).',
+    ],
+  };
+
+  // 10 Komponen Resmi Penggunaan Dana BOS Reguler untuk SD/SMP/SMA (Permendikdasmen No. 8 Tahun 2026 Pasal 42 ayat 1 huruf a–i & l)
   const COMPONENTS = [
-    { id: '07.12', code: '07.12', name: 'Pembayaran Honor Non-ASN', short: 'Honor Non-ASN', maxShare: 0.20, ruleNote: 'Maks. 20% dari pagu BOSP sekolah negeri' },
-    { id: '05.08', code: '05.08', name: 'Pemeliharaan Sarana & Prasarana', short: 'Sarpras', maxShare: null, ruleNote: 'Perawatan ruang kelas, lab, sanitasi' },
-    { id: '02.02', code: '02.02', name: 'Pengembangan Perpustakaan', short: 'Perpustakaan', maxShare: null, ruleNote: 'Buku teks utama, pengayaan & digital' },
-    { id: '03.03', code: '03.03', name: 'Pembelajaran & Ekstrakurikuler', short: 'Pembelajaran', maxShare: null, ruleNote: 'Praktikum, OSN, pramuka & ekskul' },
-    { id: '06.07', code: '06.07', name: 'Langganan Daya & Jasa', short: 'Daya & Jasa', maxShare: null, ruleNote: 'Listrik PLN, air PDAM, internet fiber' },
-    { id: '05.09', code: '05.09', name: 'Penyediaan Alat Multimedia & TIK', short: 'Alat TIK', maxShare: null, ruleNote: 'Proyektor, perangkat lab, lisensi' },
-    { id: '06.05', code: '06.05', name: 'Administrasi Kegiatan Sekolah', short: 'Administrasi', maxShare: null, ruleNote: 'ATK, penggandaan, pelaporan ARKAS' },
-    { id: '04.06', code: '04.06', name: 'Asesmen & Evaluasi Pembelajaran', short: 'Asesmen', maxShare: null, ruleNote: 'ANBK, PTS, PAS, cetak rapor' },
-    { id: '00.00', code: '00.00', name: 'Penerimaan Dana BOS / Non-Belanja', short: 'Penerimaan BOS', maxShare: null, isIncome: true, ruleNote: 'Transfer Kemenkeu, jasa giro, retur' },
+    {
+      id: '01.01', code: '01.01', letter: 'a',
+      name: 'Penerimaan Murid Baru', short: 'Penerimaan Murid',
+      ruleNote: 'Pasal 42(1)a · Formulir, publikasi, MPLS, pendataan ulang, identifikasi MBK (dilarang sewa aplikasi PPDB daring)',
+    },
+    {
+      id: '02.02', code: '02.02', letter: 'b',
+      name: 'Pengembangan Perpustakaan', short: 'Perpustakaan',
+      minShare: 0.10,
+      ruleNote: 'Pasal 42(2) · WAJIB min. 10% alokasi BOS Reguler untuk buku (buku.kemendikdasmen.go.id)',
+    },
+    {
+      id: '03.03', code: '03.03', letter: 'c',
+      name: 'Kegiatan Pembelajaran & Ekstrakurikuler', short: 'Pembelajaran & Ekskul',
+      ruleNote: 'Pasal 42(1)c · Alat pendidikan, koding & AI, LMS, remedial, pramuka, lomba dalam negeri, penguatan karakter',
+    },
+    {
+      id: '04.06', code: '04.06', letter: 'd',
+      name: 'Asesmen & Evaluasi Pembelajaran', short: 'Asesmen & Evaluasi',
+      ruleNote: 'Pasal 42(1)d · Ulangan harian/PTS/PAS, perangkat asesmen, tes kemampuan akademik Murid, refleksi',
+    },
+    {
+      id: '06.05', code: '06.05', letter: 'e',
+      name: 'Administrasi Kegiatan Sekolah', short: 'Administrasi Sekolah',
+      ruleNote: 'Pasal 42(1)e · Operasional rutin PTM/PJJ, ATK, kebersihan, perencanaan/evaluasi, cetak & fotokopi ijazah',
+    },
+    {
+      id: '04.07', code: '04.07', letter: 'f',
+      name: 'Pengembangan Profesi Guru & Tendik', short: 'Profesi GTK',
+      ruleNote: 'Pasal 42(1)f · Pelatihan pembelajaran mendalam, koding & AI, digitalisasi, komunitas belajar/MGMP',
+    },
+    {
+      id: '06.07', code: '06.07', letter: 'g',
+      name: 'Langganan Daya & Jasa', short: 'Daya & Jasa',
+      ruleNote: 'Pasal 42(1)g · Listrik, air, telepon, internet, pulsa/paket data PJJ, genset/panel surya',
+    },
+    {
+      id: '05.08', code: '05.08', letter: 'h',
+      name: 'Pemeliharaan Sarana & Prasarana Sekolah', short: 'Sarpras',
+      maxShare: 0.20,
+      ruleNote: 'Pasal 42(3) · MAKS. 20% alokasi BOS Reguler · hanya rusak ringan nonstruktural, dilarang bangun ruang baru',
+    },
+    {
+      id: '05.09', code: '05.09', letter: 'i',
+      name: 'Penyediaan Alat Multimedia Pembelajaran', short: 'Alat Multimedia',
+      ruleNote: 'Pasal 42(1)i · PC/all-in-one, printer/scanner, laptop, LCD proyektor, perangkat praktik 3D',
+    },
+    {
+      id: '07.12', code: '07.12', letter: 'l',
+      name: 'Pembayaran Honor', short: 'Pembayaran Honor',
+      isHonor: true,
+      maxShareNegeri: 0.20,
+      maxShareSwasta: 0.40,
+      ruleNote: 'Pasal 42(4) & 43 · MAKS. 20% (Negeri) / 40% (Swasta) · Non-ASN Dapodik, NUPTK & non-TPG (guru), SK KS (tendik)',
+    },
+    {
+      id: '00.00', code: '00.00', letter: '-',
+      name: 'Penerimaan Dana BOS / Non-Belanja', short: 'Penerimaan BOS',
+      isIncome: true,
+      ruleNote: 'Pasal 8(2) · Pencairan BOS Reguler, BOS Kinerja, BOS Afirmasi, jasa giro, pengembalian panjar/retur',
+    },
   ];
 
   function createDefaultState() {
@@ -29,39 +122,51 @@ window.BOSData = (() => {
         shortName: 'SMPN 3 Pasrepan',
         npsn: '',
         address: '',
+        status: 'negeri', // 'negeri' (maks honor 20%) | 'swasta' (maks honor 40%)
+        isSpecial60: true, // Pasal 26(1): Sekolah Terintegrasi (Satu Atap) / SLB / Daerah Khusus (<60 dihitung 60 murid)
         fiscalYear: 2026,
         students: 0,
         unitCost: 0,
         bankName: '',
         bankAccount: '',
+        bankAccountName: '', // Pasal 33(1): harus sesuai Dapodik & diawali NPSN
         principal: '',
         principalNip: '',
         treasurer: '',
         treasurerNip: '',
+        timBos: {
+          guru: '',
+          komite: '',
+          waliMurid: '',
+        },
       },
       openingBalances: {
         bank: 0,
         tunai: 0,
       },
       budgets: {
-        '07.12': 0,
-        '05.08': 0,
+        '01.01': 0,
         '02.02': 0,
         '03.03': 0,
-        '06.07': 0,
-        '05.09': 0,
-        '06.05': 0,
         '04.06': 0,
+        '06.05': 0,
+        '04.07': 0,
+        '06.07': 0,
+        '05.08': 0,
+        '05.09': 0,
+        '07.12': 0,
       },
       transactions: [],
       debts: [],
       beritaAcara: [],
+      usulanList: [],
     };
   }
 
   return {
     REFERENCE_TODAY,
     ACCOUNTS,
+    JUKNIS_2026,
     COMPONENTS,
     createDefaultState,
   };

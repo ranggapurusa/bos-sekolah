@@ -108,12 +108,14 @@ window.BOSModals = (() => {
               </select>
             </div>
             <div class="field">
-              <label for="tx-component">Komponen BOS</label>
+              <label for="tx-component">Komponen BOS (Permendikdasmen 8/2026)</label>
               <select class="input" id="tx-component" name="component">
                 ${compOptions(initialType)}
               </select>
             </div>
           </div>
+
+          <div id="tx-juknis-hint" class="settings-summary" style="margin-top:-4px;padding:8px 11px;font-size:12px"></div>
 
           <div class="field">
             <label for="tx-counterparty">Rekanan / Sumber Dana</label>
@@ -152,6 +154,30 @@ window.BOSModals = (() => {
         const form = body.querySelector('#tx-form');
         const typeInput = form.querySelector('input[name="type"]');
         const compSelect = form.querySelector('#tx-component');
+        const amtInput = form.querySelector('#tx-amount');
+        const hintBox = form.querySelector('#tx-juknis-hint');
+
+        const updateJuknisHint = () => {
+          if (!hintBox) return;
+          const comp = window.BOSStore.getComponent(compSelect.value);
+          const c = window.BOSStore.getJuknisCompliance();
+          const draftAmt = Math.max(0, Number(amtInput?.value || 0));
+          const isKredit = typeInput.value === 'kredit';
+          let warn = '';
+          if (isKredit && c.baseAlloc > 0 && draftAmt > 0) {
+            const addedShare = draftAmt / c.baseAlloc;
+            if (comp.id === '07.12' && (c.honorShare + addedShare) > c.honorCap) {
+              warn = `<div style="color:var(--negative);font-weight:600;margin-top:4px">Peringatan Pasal 42(4): Realisasi Honor akan menjadi ${F.pct(c.honorShare + addedShare, 1)} (melebihi batas ${Math.round(c.honorCap * 100)}%).</div>`;
+            } else if (comp.id === '05.08' && (c.sarprasShare + addedShare) > c.sarprasCap) {
+              warn = `<div style="color:var(--negative);font-weight:600;margin-top:4px">Peringatan Pasal 42(3): Realisasi Sarpras akan menjadi ${F.pct(c.sarprasShare + addedShare, 1)} (melebihi batas 20%).</div>`;
+            }
+          }
+          hintBox.innerHTML = `<div><strong>Acuan Juknis:</strong> ${F.esc(comp.ruleNote || 'Sesuai Permendikdasmen No. 8 Tahun 2026.')}</div>${warn}`;
+        };
+
+        compSelect?.addEventListener('change', updateJuknisHint);
+        amtInput?.addEventListener('input', updateJuknisHint);
+        updateJuknisHint();
 
         form.querySelectorAll('[data-tx-type]').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -160,6 +186,7 @@ window.BOSModals = (() => {
             form.querySelectorAll('[data-tx-type]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.txType === val)));
             compSelect.innerHTML = compOptions(val);
             compSelect.value = val === 'debit' ? '00.00' : '06.05';
+            updateJuknisHint();
           });
         });
 
