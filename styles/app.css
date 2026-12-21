@@ -1173,15 +1173,308 @@ textarea.input { height: auto; padding: 9px 11px; resize: vertical; }
   .sign-block { grid-template-columns: minmax(0, 1fr); gap: 24px; }
 }
 
-/* ---------- Print Stylesheet for Official SPJ / BKU Output ---------- */
+/* ---------- Blank Proposal Form (Format Pengusulan Kebutuhan) ---------- */
+.proposal-title-center {
+  text-align: center;
+  margin: 6px 0 18px;
+}
+.proposal-title-center h3 {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  color: var(--navy-900);
+  text-transform: uppercase;
+}
+.proposal-title-center p {
+  font-size: 12.5px;
+  color: var(--muted);
+  margin-top: 3px;
+}
+
+.doc-code-box {
+  border: 1.5px solid var(--navy-900);
+  border-radius: 4px;
+  padding: 6px 10px;
+  background: var(--sand-well);
+  text-align: left;
+  min-width: 210px;
+}
+.doc-code-box .doc-code-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--navy-900);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+.doc-code-box .doc-code-val {
+  margin-top: 2px;
+  font-size: 12px;
+  color: var(--muted);
+}
+
+.proposal-sec-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--navy-900);
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  margin: 18px 0 8px;
+}
+.proposal-sec-title::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.proposal-meta-grid {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--control);
+  table-layout: fixed;
+}
+.proposal-meta-grid td {
+  border: 1px solid var(--border);
+  padding: 7px 10px;
+  font-size: 12.5px;
+  vertical-align: middle;
+}
+.proposal-meta-grid td.m-lbl {
+  width: 18%;
+  background: var(--sand-well);
+  color: var(--navy-900);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.proposal-meta-grid td.m-val {
+  width: 32%;
+  color: var(--navy-900);
+  min-height: 28px;
+}
+
+.blank-line {
+  display: inline-block;
+  width: 100%;
+  min-height: 16px;
+  border-bottom: 1px dotted #9E9583;
+}
+.inline-input {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--control);
+  background: transparent;
+  padding: 2px 3px;
+  font-size: 12.5px;
+  color: var(--navy-900);
+  border-radius: 0;
+}
+.inline-input:focus {
+  outline: none;
+  border-bottom-color: var(--navy-900);
+  background: #FAF8F2;
+}
+.inline-input.n { text-align: right; font-variant-numeric: tabular-nums; }
+
+.check-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  align-items: center;
+  font-size: 12.5px;
+  color: var(--navy-900);
+}
+.check-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.check-box {
+  display: inline-block;
+  width: 13px;
+  height: 13px;
+  border: 1.4px solid var(--navy-900);
+  border-radius: 2px;
+  background: #FFFFFF;
+  flex: none;
+  position: relative;
+}
+.check-box.checked::after {
+  content: "";
+  position: absolute;
+  left: 3px;
+  top: 0px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--navy-900);
+  border-width: 0 1.8px 1.8px 0;
+  transform: rotate(45deg);
+}
+
+.proposal-items-table {
+  width: 100%;
+  border-collapse: collapse;
+  border: 1px solid var(--navy-900);
+}
+.proposal-items-table th {
+  background: var(--sand-well);
+  color: var(--navy-900);
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--control);
+  padding: 8px 8px;
+  height: auto;
+  text-align: center;
+}
+.proposal-items-table th:first-child,
+.proposal-items-table td:first-child { padding-left: 8px; }
+.proposal-items-table th:last-child,
+.proposal-items-table td:last-child { padding-right: 8px; }
+.proposal-items-table td {
+  border: 1px solid var(--border);
+  padding: 6px 8px;
+  height: 31px;
+  font-size: 12.5px;
+  vertical-align: middle;
+}
+.proposal-items-table tbody tr:last-child td { border-bottom: 1px solid var(--border); }
+.proposal-items-table tr.proposal-total-row td {
+  background: var(--sand-well);
+  border-top: 1.5px solid var(--navy-900);
+  border-bottom: 1.5px solid var(--navy-900);
+  font-weight: 700;
+  color: var(--navy-900);
+  height: 34px;
+}
+
+.terbilang-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--sand-well);
+  font-size: 12.5px;
+  color: var(--muted);
+}
+.terbilang-strip strong { color: var(--navy-900); white-space: nowrap; }
+.terbilang-fill { flex: 1; border-bottom: 1px dotted #9E9583; min-height: 15px; color: var(--navy-900); }
+
+.ruled-notes-box {
+  border: 1px solid var(--control);
+  border-radius: 4px;
+  padding: 6px 12px 10px;
+  background: #FFFFFF;
+}
+.ruled-line {
+  height: 26px;
+  border-bottom: 1px dotted #9E9583;
+}
+.ruled-notes-box textarea {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  resize: vertical;
+  font-size: 13px;
+  line-height: 22px;
+  color: var(--navy-900);
+  padding: 2px 0;
+}
+.ruled-notes-box textarea:focus { outline: none; }
+
+.verify-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.verify-box {
+  border: 1px solid var(--control);
+  border-radius: 4px;
+  padding: 10px 12px;
+  background: var(--sand-well);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 12.5px;
+}
+.verify-box-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--navy-900);
+}
+.verify-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.verify-line span.fill { flex: 1; border-bottom: 1px dotted #9E9583; min-height: 14px; }
+
+.sign-block-3 {
+  margin-top: 22px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  padding-top: 8px;
+  break-inside: avoid;
+}
+.sign-line-blank {
+  width: 82%;
+  margin: 0 auto;
+  border-bottom: 1px solid var(--navy-900);
+  height: 18px;
+}
+.proposal-foot-note {
+  margin-top: 18px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--control);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+
+@media (max-width: 860px) {
+  .verify-grid { grid-template-columns: minmax(0, 1fr); }
+  .sign-block-3 { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .proposal-meta-grid td.m-lbl { width: 32%; white-space: normal; }
+  .doc-code-box { width: 100%; }
+}
+
+/* ---------- Print Stylesheet for Official SPJ / BKU / Proposal Output ---------- */
+@page {
+  size: A4 portrait;
+  margin: 12mm 13mm;
+}
 @media print {
-  body { background: #FFFFFF; color: #000000; }
-  .topbar, .sidebar, .title-actions, .filters-bar, .tabs, .modal-backdrop, .toast-region, .no-print { display: none !important; }
+  body {
+    background: #FFFFFF;
+    color: #000000;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .topbar, .sidebar, .title-row, .title-actions, .filters-bar, .tabs, .modal-backdrop, .toast-region, .no-print { display: none !important; }
   .app-shell { display: block; }
   .sheet { margin: 0; padding: 0; border: 0; border-radius: 0; }
   .report-sheet { border: 0; padding: 0; }
   table { font-size: 11px; }
-  th, td { padding: 6px 6px; }
+  th, td { padding: 5px 6px; }
+  .proposal-items-table td { height: 28px; padding: 4px 6px; font-size: 11px; }
+  .proposal-items-table th { padding: 6px 5px; font-size: 11px; }
+  .proposal-meta-grid td { padding: 5px 8px; font-size: 11px; }
+  .proposal-sec-title { margin: 12px 0 6px; font-size: 11px; }
+  .sign-space { height: 52px; }
+  .verify-grid, .sign-block, .sign-block-3, .proposal-foot-note { break-inside: avoid; }
 }
 
 @media (prefers-reduced-motion: reduce) {

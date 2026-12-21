@@ -1,12 +1,288 @@
-// KasBOS — Laporan & SPJ Resmi (BKU, Rekap K7, Hutang Piutang, Rekonsiliasi Bank & Pajak)
+// KasBOS — Laporan & SPJ Resmi (BKU, Rekap K7, Hutang Piutang, Rekonsiliasi Bank & Pajak, Format Usulan Kebutuhan)
 window.BOSViews = window.BOSViews || {};
 
 window.BOSViews.laporan = (() => {
   const F = window.BOSFormat;
+  const makeEmptyRow = () => ({ name: '', unit: '', qty: '', price: '', note: '' });
+  const makeEmptyRows = (count) => Array.from({ length: count }, makeEmptyRow);
+
   const repState = {
-    kind: 'bku',    // 'bku' | 'k7' | 'hutang' | 'rekonsiliasi'
+    kind: 'bku',    // 'bku' | 'k7' | 'hutang' | 'rekonsiliasi' | 'usulan'
     period: 'all',  // 'all' | 'tahap1' | 'tahap2' | '2026-12' ...
+    usulan: {
+      mode: 'blank',      // 'blank' | 'digital'
+      rowCount: 10,
+      includeKop: true,
+      meta: {
+        nomor: '',
+        nama: '',
+        jabatan: '',
+        tanggal: '',
+        dibutuhkan: '',
+        komponen: '',
+        kegiatan: '',
+        sumber: 'BOSP Reguler',
+        prioritas: 'Rutin',
+        urgensi: '',
+      },
+      rows: makeEmptyRows(10),
+    },
   };
+
+  function ensureUsulanRows(count) {
+    const arr = repState.usulan.rows;
+    while (arr.length < count) arr.push(makeEmptyRow());
+    if (arr.length > count) arr.length = count;
+  }
+
+  function rowSubtotal(r) {
+    const q = Number(r.qty) || 0;
+    const p = Number(r.price) || 0;
+    return q > 0 && p > 0 ? Math.round(q * p) : 0;
+  }
+
+  function renderCheckbox(label, checked) {
+    return `<span class="check-item"><span class="check-box${checked ? ' checked' : ''}" aria-hidden="true"></span><span>${F.esc(label)}</span></span>`;
+  }
+
+  function renderInteractiveCheck(group, label, currentVal) {
+    const active = currentVal === label;
+    return `<button type="button" class="check-item" data-usl-check="${group}" data-usl-val="${F.esc(label)}" style="background:none;border:0;padding:0;font:inherit"><span class="check-box${active ? ' checked' : ''}" aria-hidden="true"></span><span>${F.esc(label)}</span></button>`;
+  }
+
+  function buildUsulanSheet(state) {
+    const u = repState.usulan;
+    const isBlank = u.mode === 'blank';
+    const yr = state.school.fiscalYear;
+    ensureUsulanRows(u.rowCount);
+
+    const totalEstimate = u.rows.reduce((s, r) => s + rowSubtotal(r), 0);
+    const expenseComponents = window.BOSData.COMPONENTS.filter((c) => !c.isIncome);
+
+    const kopHtml = u.includeKop
+      ? `
+        <div class="report-letterhead" style="align-items:center">
+          <div>
+            <h2>${F.esc(state.school.name)}</h2>
+            <p>NPSN ${F.esc(state.school.npsn)} · ${F.esc(state.school.address)}</p>
+            <p>Pengelolaan Biaya Operasional Satuan Pendidikan (BOSP) TA ${yr}</p>
+          </div>
+          <div class="doc-code-box">
+            <div class="doc-code-label">Form USUL-BOS · TA ${yr}</div>
+            <div class="doc-code-val">
+              No.: ${isBlank
+                ? '....... / USL-BOS / ....... / ' + yr
+                : (u.meta.nomor ? `<strong style="color:var(--navy-900)" class="mono">${F.esc(u.meta.nomor)}</strong>` : '<span class="blank-line" style="width:120px"></span>')}
+            </div>
+          </div>
+        </div>
+      `
+      : `
+        <div class="report-letterhead" style="align-items:center">
+          <div style="flex:1">
+            <h2>Nama Sekolah: <span class="blank-line" style="width:260px"></span></h2>
+            <p>NPSN: <span class="blank-line" style="width:120px"></span> &nbsp; Alamat: <span class="blank-line" style="width:240px"></span></p>
+          </div>
+          <div class="doc-code-box">
+            <div class="doc-code-label">Form USUL-BOS · TA ${yr}</div>
+            <div class="doc-code-val">No.: ....... / USL-BOS / ....... / ${yr}</div>
+          </div>
+        </div>
+      `;
+
+    const metaCell = (key, placeholder, type = 'text') => {
+      if (isBlank) return '<span class="blank-line"></span>';
+      return `<input class="inline-input" type="${type}" data-usl-meta="${key}" placeholder="${F.esc(placeholder)}" value="${F.esc(u.meta[key] || '')}" />`;
+    };
+
+    const komponenCell = isBlank
+      ? '<span class="blank-line"></span>'
+      : `<select class="inline-input" data-usl-meta="komponen">
+          <option value="">— Pilih komponen BOS —</option>
+          ${expenseComponents.map((c) => `<option value="${c.code}" ${u.meta.komponen === c.code ? 'selected' : ''}>${c.code} — ${F.esc(c.short)}</option>`).join('')}
+        </select>`;
+
+    const sumberHtml = isBlank
+      ? `<div class="check-row">${renderCheckbox('BOSP Reguler', false)}${renderCheckbox('SilPA', false)}${renderCheckbox('Lainnya', false)}</div>`
+      : `<div class="check-row">${renderInteractiveCheck('sumber', 'BOSP Reguler', u.meta.sumber)}${renderInteractiveCheck('sumber', 'SilPA', u.meta.sumber)}${renderInteractiveCheck('sumber', 'Lainnya', u.meta.sumber)}</div>`;
+
+    const prioritasHtml = isBlank
+      ? `<div class="check-row">${renderCheckbox('Rutin', false)}${renderCheckbox('Mendesak', false)}${renderCheckbox('Prioritas', false)}</div>`
+      : `<div class="check-row">${renderInteractiveCheck('prioritas', 'Rutin', u.meta.prioritas)}${renderInteractiveCheck('prioritas', 'Mendesak', u.meta.prioritas)}${renderInteractiveCheck('prioritas', 'Prioritas', u.meta.prioritas)}</div>`;
+
+    const rowsHtml = u.rows.map((r, i) => {
+      if (isBlank) {
+        return `
+          <tr>
+            <td class="c num" style="width:42px;color:var(--muted)">${i + 1}</td>
+            <td></td>
+            <td style="width:76px"></td>
+            <td class="c" style="width:62px"></td>
+            <td class="n" style="width:122px"></td>
+            <td class="n" style="width:130px"></td>
+            <td style="width:126px"></td>
+          </tr>
+        `;
+      }
+      const sub = rowSubtotal(r);
+      return `
+        <tr>
+          <td class="c num" style="width:42px;color:var(--muted)">${i + 1}</td>
+          <td><input class="inline-input" data-usl-row="${i}" data-field="name" placeholder="Nama barang / jasa &amp; spesifikasi" value="${F.esc(r.name)}" /></td>
+          <td style="width:76px"><input class="inline-input" data-usl-row="${i}" data-field="unit" placeholder="Rim/Unit" value="${F.esc(r.unit)}" /></td>
+          <td style="width:66px"><input class="inline-input n" type="number" min="0" step="any" data-usl-row="${i}" data-field="qty" placeholder="0" value="${F.esc(r.qty)}" /></td>
+          <td style="width:122px"><input class="inline-input n" type="number" min="0" step="100" data-usl-row="${i}" data-field="price" placeholder="0" value="${F.esc(r.price)}" /></td>
+          <td class="n num" data-usl-subtotal="${i}" style="width:130px;font-weight:500;color:var(--navy-900)">${sub > 0 ? F.rp(sub) : '—'}</td>
+          <td style="width:126px"><input class="inline-input" data-usl-row="${i}" data-field="note" placeholder="Catatan" value="${F.esc(r.note)}" /></td>
+        </tr>
+      `;
+    }).join('');
+
+    const urgensiHtml = isBlank
+      ? `<div class="ruled-notes-box"><div class="ruled-line"></div><div class="ruled-line"></div><div class="ruled-line"></div></div>`
+      : `<div class="ruled-notes-box"><textarea rows="3" data-usl-meta="urgensi" placeholder="Tuliskan latar belakang kebutuhan, sasaran kegiatan, atau alasan urgensi pengadaan...">${F.esc(u.meta.urgensi || '')}</textarea></div>`;
+
+    const sigTreasurer = u.includeKop
+      ? `<div class="sign-name">${F.esc(state.school.treasurer)}</div><div class="mono" style="margin-top:4px;font-size:11.5px">NIP. ${F.esc(state.school.treasurerNip)}</div>`
+      : `<div class="sign-line-blank"></div><div style="margin-top:4px;font-size:11.5px">NIP. ..................................</div>`;
+
+    const sigPrincipal = u.includeKop
+      ? `<div class="sign-name">${F.esc(state.school.principal)}</div><div class="mono" style="margin-top:4px;font-size:11.5px">NIP. ${F.esc(state.school.principalNip)}</div>`
+      : `<div class="sign-line-blank"></div><div style="margin-top:4px;font-size:11.5px">NIP. ..................................</div>`;
+
+    return `
+      <article class="report-sheet" id="proposal-print-sheet">
+        ${kopHtml}
+
+        <div class="proposal-title-center">
+          <h3>Formulir Pengusulan Kebutuhan Barang / Jasa</h3>
+          <p>Pengajuan Rencana Belanja Biaya Operasional Sekolah (BOS) · Tahun Anggaran ${yr}</p>
+        </div>
+
+        <div class="proposal-sec-title">A. Identitas Pengusul &amp; Kegiatan</div>
+        <table class="proposal-meta-grid">
+          <tbody>
+            <tr>
+              <td class="m-lbl">Nama Pengusul</td>
+              <td class="m-val">${metaCell('nama', 'Nama lengkap guru / staf pengusul')}</td>
+              <td class="m-lbl">Tanggal Usulan</td>
+              <td class="m-val">${metaCell('tanggal', '', 'date')}</td>
+            </tr>
+            <tr>
+              <td class="m-lbl">Jabatan / Unit</td>
+              <td class="m-val">${metaCell('jabatan', 'Contoh: Wali Kelas VII / Ka. Lab IPA')}</td>
+              <td class="m-lbl">Tgl. Dibutuhkan</td>
+              <td class="m-val">${metaCell('dibutuhkan', '', 'date')}</td>
+            </tr>
+            <tr>
+              <td class="m-lbl">Program / Kegiatan</td>
+              <td class="m-val">${metaCell('kegiatan', 'Contoh: Praktikum IPA Semester Genap')}</td>
+              <td class="m-lbl">Komponen RKAS</td>
+              <td class="m-val">${komponenCell}</td>
+            </tr>
+            <tr>
+              <td class="m-lbl">Sumber Dana</td>
+              <td class="m-val">${sumberHtml}</td>
+              <td class="m-lbl">Sifat Kebutuhan</td>
+              <td class="m-val">${prioritasHtml}</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="proposal-sec-title">B. Rincian Kebutuhan Barang / Jasa</div>
+        <div class="table-wrap">
+          <table class="proposal-items-table">
+            <thead>
+              <tr>
+                <th style="width:42px">No</th>
+                <th>Uraian Barang / Jasa &amp; Spesifikasi</th>
+                <th style="width:76px">Satuan</th>
+                <th style="width:66px">Vol.</th>
+                <th style="width:122px">Harga Satuan (Rp)</th>
+                <th style="width:130px">Jumlah Harga (Rp)</th>
+                <th style="width:126px">Keterangan</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+              <tr class="proposal-total-row">
+                <td colspan="5" class="n">TOTAL ESTIMASI BIAYA USULAN (Rp)</td>
+                <td class="n num" id="usl-grand-total">${isBlank ? '' : (totalEstimate > 0 ? F.rp(totalEstimate) : 'Rp0')}</td>
+                <td></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="terbilang-strip">
+          <strong>Terbilang:</strong>
+          <span class="terbilang-fill"></span>
+          <span>rupiah</span>
+        </div>
+
+        <div class="proposal-sec-title">C. Dasar / Urgensi Pengusulan</div>
+        ${urgensiHtml}
+
+        <div class="proposal-sec-title">D. Verifikasi Bendahara &amp; Persetujuan Kepala Sekolah</div>
+        <div class="verify-grid">
+          <div class="verify-box">
+            <div class="verify-box-title">Verifikasi Ketersediaan Anggaran (Bendahara)</div>
+            <div class="check-row">
+              ${renderCheckbox('Tersedia di RKAS', false)}
+              ${renderCheckbox('Perlu Pergeseran', false)}
+              ${renderCheckbox('Ditunda', false)}
+            </div>
+            <div class="verify-line"><span>Kode Rekening / Pos:</span><span class="fill"></span></div>
+            <div class="verify-line"><span>Sisa Pagu Tersedia: Rp</span><span class="fill"></span></div>
+          </div>
+          <div class="verify-box">
+            <div class="verify-box-title">Keputusan Persetujuan (Kepala Sekolah)</div>
+            <div class="check-row">
+              ${renderCheckbox('Disetujui', false)}
+              ${renderCheckbox('Bersyarat', false)}
+              ${renderCheckbox('Ditolak', false)}
+            </div>
+            <div class="verify-line"><span>Catatan:</span><span class="fill"></span></div>
+            <div class="verify-line"><span class="fill"></span></div>
+          </div>
+        </div>
+
+        <div class="sign-block-3">
+          <div class="sign-col">
+            <div>Diajukan oleh,</div>
+            <div>Pengusul Kebutuhan</div>
+            <div class="sign-space"></div>
+            ${!isBlank && u.meta.nama
+              ? `<div class="sign-name">${F.esc(u.meta.nama)}</div><div style="margin-top:4px;font-size:11.5px">${F.esc(u.meta.jabatan || 'NIP. ..........................')}</div>`
+              : `<div class="sign-line-blank"></div><div style="margin-top:4px;font-size:11.5px">NIP. ..................................</div>`}
+          </div>
+          <div class="sign-col">
+            <div>Diverifikasi oleh,</div>
+            <div>Bendahara BOSP</div>
+            <div class="sign-space"></div>
+            ${sigTreasurer}
+          </div>
+          <div class="sign-col">
+            <div>Menyetujui,</div>
+            <div>Kepala Sekolah</div>
+            <div class="sign-space"></div>
+            ${sigPrincipal}
+          </div>
+        </div>
+
+        <div class="proposal-foot-note">
+          <div class="check-row" style="font-size:11.5px;color:var(--muted)">
+            <strong style="color:var(--navy-900)">Lampiran:</strong>
+            ${renderCheckbox('Proposal / RAB', false)}
+            ${renderCheckbox('Foto kondisi awal', false)}
+            ${renderCheckbox('Referensi harga / SIPLah', false)}
+            <span>Lainnya: ........................</span>
+          </div>
+          <span>Arsip Keuangan BOS · USUL-BOS-${yr}</span>
+        </div>
+      </article>
+    `;
+  }
 
   function periodTitle(p, yr) {
     if (p === 'tahap1') return `Tahap 1 (Januari – Juni ${yr})`;
@@ -49,6 +325,7 @@ window.BOSViews.laporan = (() => {
       k7: { title: 'Rekapitulasi Realisasi Penggunaan Dana BOSP (Format K7)', subtitle: 'Perbandingan pagu RKAS terhadap realisasi belanja per 8 komponen standar' },
       hutang: { title: 'Daftar Kewajiban Hutang & Piutang Sekolah', subtitle: 'Rekapitulasi tagihan rekanan belum lunas dan uang muka kegiatan untuk audit akhir periode' },
       rekonsiliasi: { title: 'Berita Acara Rekonsiliasi Kas & Pajak BOSP', subtitle: 'Penutupan kas Bank BJB Giro, Kas Tunai Bendahara, serta pungutan PPN/PPh' },
+      usulan: { title: 'Format Pengusulan Kebutuhan Barang / Jasa', subtitle: 'Formulir pengajuan kosong siap cetak atau isi digital' },
     }[repState.kind];
 
     let bodyHtml = '';
@@ -276,55 +553,77 @@ window.BOSViews.laporan = (() => {
         <button type="button" class="tab-btn" role="tab" data-rep-kind="k7" aria-selected="${repState.kind === 'k7'}">Rekap Komponen (K7)</button>
         <button type="button" class="tab-btn" role="tab" data-rep-kind="hutang" aria-selected="${repState.kind === 'hutang'}">Hutang &amp; Piutang</button>
         <button type="button" class="tab-btn" role="tab" data-rep-kind="rekonsiliasi" aria-selected="${repState.kind === 'rekonsiliasi'}">Rekonsiliasi Bank &amp; Pajak</button>
+        <button type="button" class="tab-btn" role="tab" data-rep-kind="usulan" aria-selected="${repState.kind === 'usulan'}">Usulan Kebutuhan</button>
       </div>
 
-      <div class="filters-bar">
-        <label for="rep-period" style="font-size:13px;color:var(--muted)">Periode laporan:</label>
-        <select class="input toolbar-ctrl" id="rep-period">
-          <option value="all" ${repState.period === 'all' ? 'selected' : ''}>TA ${state.school.fiscalYear} Penuh (Jan–Des)</option>
-          <option value="tahap1" ${repState.period === 'tahap1' ? 'selected' : ''}>Tahap 1 (Jan–Jun ${state.school.fiscalYear})</option>
-          <option value="tahap2" ${repState.period === 'tahap2' ? 'selected' : ''}>Tahap 2 (Jul–Des ${state.school.fiscalYear})</option>
-          ${F.MONTHS_LONG.map((m, idx) => {
-            const ym = `${state.school.fiscalYear}-${String(idx + 1).padStart(2, '0')}`;
-            return `<option value="${ym}" ${repState.period === ym ? 'selected' : ''}>${m} ${state.school.fiscalYear}</option>`;
-          }).join('')}
-        </select>
-        <span class="spacer"></span>
-        <span class="stamp">Diperbarui ${F.dateLong(state.today)}</span>
-      </div>
-
-      <article class="report-sheet">
-        <div class="report-letterhead">
-          <div>
-            <h2>${F.esc(reportMeta.title)}</h2>
-            <p>${F.esc(reportMeta.subtitle)}</p>
+      ${repState.kind === 'usulan' ? `
+        <div class="filters-bar">
+          <div class="segmented" role="group" aria-label="Pilih mode formulir">
+            <button type="button" data-usl-mode="blank" aria-pressed="${repState.usulan.mode === 'blank'}">Format Kosong (Cetak)</button>
+            <button type="button" data-usl-mode="digital" aria-pressed="${repState.usulan.mode === 'digital'}">Isi Digital</button>
           </div>
-          <div class="report-meta-right">
-            <strong>${F.esc(state.school.name)}</strong>
-            <div>NPSN ${F.esc(state.school.npsn)} · ${F.esc(periodTitle(repState.period, state.school.fiscalYear))}</div>
-            <div>${F.esc(state.school.address)}</div>
-          </div>
+          <select class="input toolbar-ctrl" id="usl-row-count" aria-label="Jumlah baris barang">
+            ${[8, 10, 12, 15].map((n) => `<option value="${n}" ${repState.usulan.rowCount === n ? 'selected' : ''}>${n} baris rincian</option>`).join('')}
+          </select>
+          <label class="check-item" style="font-size:13px;color:var(--muted)">
+            <input type="checkbox" id="usl-include-kop" ${repState.usulan.includeKop ? 'checked' : ''} />
+            <span>Sertakan kop &amp; pejabat sekolah</span>
+          </label>
+          <span class="spacer"></span>
+          ${repState.usulan.mode === 'digital' ? '<button type="button" class="btn sm" id="usl-clear-btn">Kosongkan Form</button>' : ''}
+          <span class="stamp">Siap cetak kertas A4 portrait</span>
         </div>
 
-        ${bodyHtml}
-
-        <div class="sign-block">
-          <div class="sign-col">
-            <div>Mengetahui,</div>
-            <div>Kepala Sekolah</div>
-            <div class="sign-space"></div>
-            <div class="sign-name">${F.esc(state.school.principal)}</div>
-            <div class="mono" style="margin-top:4px;font-size:12px">NIP. ${F.esc(state.school.principalNip)}</div>
-          </div>
-          <div class="sign-col">
-            <div>Bandung, ${F.dateLong(state.today)}</div>
-            <div>Bendahara BOSP</div>
-            <div class="sign-space"></div>
-            <div class="sign-name">${F.esc(state.school.treasurer)}</div>
-            <div class="mono" style="margin-top:4px;font-size:12px">NIP. ${F.esc(state.school.treasurerNip)}</div>
-          </div>
+        ${buildUsulanSheet(state)}
+      ` : `
+        <div class="filters-bar">
+          <label for="rep-period" style="font-size:13px;color:var(--muted)">Periode laporan:</label>
+          <select class="input toolbar-ctrl" id="rep-period">
+            <option value="all" ${repState.period === 'all' ? 'selected' : ''}>TA ${state.school.fiscalYear} Penuh (Jan–Des)</option>
+            <option value="tahap1" ${repState.period === 'tahap1' ? 'selected' : ''}>Tahap 1 (Jan–Jun ${state.school.fiscalYear})</option>
+            <option value="tahap2" ${repState.period === 'tahap2' ? 'selected' : ''}>Tahap 2 (Jul–Des ${state.school.fiscalYear})</option>
+            ${F.MONTHS_LONG.map((m, idx) => {
+              const ym = `${state.school.fiscalYear}-${String(idx + 1).padStart(2, '0')}`;
+              return `<option value="${ym}" ${repState.period === ym ? 'selected' : ''}>${m} ${state.school.fiscalYear}</option>`;
+            }).join('')}
+          </select>
+          <span class="spacer"></span>
+          <span class="stamp">Diperbarui ${F.dateLong(state.today)}</span>
         </div>
-      </article>
+
+        <article class="report-sheet">
+          <div class="report-letterhead">
+            <div>
+              <h2>${F.esc(reportMeta.title)}</h2>
+              <p>${F.esc(reportMeta.subtitle)}</p>
+            </div>
+            <div class="report-meta-right">
+              <strong>${F.esc(state.school.name)}</strong>
+              <div>NPSN ${F.esc(state.school.npsn)} · ${F.esc(periodTitle(repState.period, state.school.fiscalYear))}</div>
+              <div>${F.esc(state.school.address)}</div>
+            </div>
+          </div>
+
+          ${bodyHtml}
+
+          <div class="sign-block">
+            <div class="sign-col">
+              <div>Mengetahui,</div>
+              <div>Kepala Sekolah</div>
+              <div class="sign-space"></div>
+              <div class="sign-name">${F.esc(state.school.principal)}</div>
+              <div class="mono" style="margin-top:4px;font-size:12px">NIP. ${F.esc(state.school.principalNip)}</div>
+            </div>
+            <div class="sign-col">
+              <div>Bandung, ${F.dateLong(state.today)}</div>
+              <div>Bendahara BOSP</div>
+              <div class="sign-space"></div>
+              <div class="sign-name">${F.esc(state.school.treasurer)}</div>
+              <div class="mono" style="margin-top:4px;font-size:12px">NIP. ${F.esc(state.school.treasurerNip)}</div>
+            </div>
+          </div>
+        </article>
+      `}
     `;
 
     // Wire events
@@ -339,6 +638,59 @@ window.BOSViews.laporan = (() => {
       render(root);
     });
     root.querySelector('#rep-print')?.addEventListener('click', () => window.print());
+
+    // Wire Usulan Kebutuhan controls
+    root.querySelectorAll('[data-usl-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        repState.usulan.mode = btn.dataset.uslMode;
+        render(root);
+      });
+    });
+    root.querySelector('#usl-row-count')?.addEventListener('change', (e) => {
+      repState.usulan.rowCount = Number(e.target.value) || 10;
+      ensureUsulanRows(repState.usulan.rowCount);
+      render(root);
+    });
+    root.querySelector('#usl-include-kop')?.addEventListener('change', (e) => {
+      repState.usulan.includeKop = e.target.checked;
+      render(root);
+    });
+    root.querySelector('#usl-clear-btn')?.addEventListener('click', () => {
+      if (confirm('Kosongkan seluruh isian formulir usulan kebutuhan?')) {
+        repState.usulan.meta = {
+          nomor: '', nama: '', jabatan: '', tanggal: '', dibutuhkan: '',
+          komponen: '', kegiatan: '', sumber: 'BOSP Reguler', prioritas: 'Rutin', urgensi: '',
+        };
+        repState.usulan.rows = makeEmptyRows(repState.usulan.rowCount);
+        render(root);
+      }
+    });
+    root.querySelectorAll('[data-usl-meta]').forEach((el) => {
+      const evt = el.tagName === 'SELECT' ? 'change' : 'input';
+      el.addEventListener(evt, () => {
+        repState.usulan.meta[el.dataset.uslMeta] = el.value;
+      });
+    });
+    root.querySelectorAll('[data-usl-check]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        repState.usulan.meta[btn.dataset.uslCheck] = btn.dataset.uslVal;
+        render(root);
+      });
+    });
+    root.querySelectorAll('[data-usl-row]').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        const idx = Number(inp.dataset.uslRow);
+        const field = inp.dataset.field;
+        repState.usulan.rows[idx][field] = inp.value;
+        const sub = rowSubtotal(repState.usulan.rows[idx]);
+        const subCell = root.querySelector(`[data-usl-subtotal="${idx}"]`);
+        if (subCell) subCell.textContent = sub > 0 ? F.rp(sub) : '—';
+        const total = repState.usulan.rows.reduce((s, r) => s + rowSubtotal(r), 0);
+        const totalCell = root.querySelector('#usl-grand-total');
+        if (totalCell) totalCell.textContent = total > 0 ? F.rp(total) : 'Rp0';
+      });
+    });
+
     root.querySelector('#rep-export-csv')?.addEventListener('click', () => {
       if (repState.kind === 'bku') {
         F.exportCSV(
@@ -357,6 +709,21 @@ window.BOSViews.laporan = (() => {
           `SPJ-Hutang-Piutang.csv`,
           ['Kode', 'Jenis', 'Pihak', 'Uraian', 'Jatuh Tempo', 'Total', 'Dibayar', 'Sisa'],
           debtSum.items.map((d) => [d.code, d.kind, d.counterparty, d.description, d.dueDate, d.totalAmount, d.paidAmount, d.remaining])
+        );
+      } else if (repState.kind === 'usulan') {
+        const rows = repState.usulan.rows.map((r, i) => [
+          i + 1,
+          r.name || '',
+          r.unit || '',
+          r.qty || '',
+          r.price || '',
+          rowSubtotal(r) || '',
+          r.note || '',
+        ]);
+        F.exportCSV(
+          `Format-Usulan-Kebutuhan-BOS-${state.school.fiscalYear}.csv`,
+          ['No', 'Uraian Barang/Jasa & Spesifikasi', 'Satuan', 'Volume', 'Harga Satuan (Rp)', 'Jumlah Harga (Rp)', 'Keterangan'],
+          rows
         );
       } else {
         F.exportCSV(
