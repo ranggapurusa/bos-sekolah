@@ -1285,9 +1285,11 @@ window.BOSViews.laporan = (() => {
           <p class="sub">${F.esc(state.school.name)} · Isi kebutuhan barang/jasa secara digital, lalu cetak atau simpan sebagai PDF</p>
         </div>
         <div class="title-actions">
+          <a href="/hasil-usulan" class="btn" id="usl-standalone-results">Hasil Usulan</a>
           <button type="button" class="btn" id="usl-standalone-copy">Salin Link</button>
           <button type="button" class="btn" id="usl-standalone-csv">Unduh CSV</button>
-          <button type="button" class="btn primary" id="usl-standalone-print">Cetak / Simpan PDF</button>
+          <button type="button" class="btn" id="usl-standalone-print">Cetak / PDF</button>
+          <button type="button" class="btn primary" id="usl-standalone-submit">Kirim Usulan</button>
         </div>
       </div>
 
@@ -1306,8 +1308,37 @@ window.BOSViews.laporan = (() => {
       </div>
 
       ${buildUsulanSheet(state)}
+
+      <div class="no-print" style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px">
+        <a href="/hasil-usulan" class="btn">Lihat Hasil Usulan</a>
+        <button type="button" class="btn primary" id="usl-bottom-submit">Kirim Usulan</button>
+      </div>
     `;
 
+    const submitUsulan = () => {
+      const u = repState.usulan;
+      const nonEmpty = u.rows.filter((r) => (r.name || '').trim() || Number(r.qty) > 0 || Number(r.price) > 0);
+      if (!u.meta.nama.trim() && nonEmpty.length === 0) {
+        window.BOSModals.toast('Isi minimal Nama Peminta Barang atau 1 baris rincian kebutuhan.');
+        return;
+      }
+      const saved = window.BOSStore.addUsulan({
+        ...u.meta,
+        tanggal: u.meta.tanggal || state.today,
+        items: nonEmpty,
+      });
+      // Reset form cleanly after submit
+      repState.usulan.meta = {
+        nomor: '', nama: '', jabatan: '', penerimaNama: '', penerimaJabatan: '', tanggal: '', dibutuhkan: '',
+        komponen: '', kegiatan: '', sumber: 'BOSP Reguler', prioritas: 'Rutin', urgensi: '',
+      };
+      repState.usulan.rows = makeEmptyRows(repState.usulan.rowCount);
+      window.BOSModals.toast(`Usulan ${saved.nomor} (${F.rp(saved.totalAmount)}) berhasil dikirim!`);
+      renderUsulanStandalone(root);
+    };
+
+    root.querySelector('#usl-standalone-submit')?.addEventListener('click', submitUsulan);
+    root.querySelector('#usl-bottom-submit')?.addEventListener('click', submitUsulan);
     root.querySelector('#usl-standalone-print')?.addEventListener('click', () => window.print());
     root.querySelector('#usl-standalone-copy')?.addEventListener('click', async () => {
       const shareUrl = `${location.origin}/usulan`;
@@ -1387,5 +1418,35 @@ window.BOSViews.laporan = (() => {
     });
   }
 
-  return { render, renderUsulanStandalone };
+  function openBeritaAcaraTab(baId) {
+    const state = window.BOSStore.getState();
+    const item = (state.beritaAcara || []).find((x) => x.id === baId);
+    repState.kind = 'ba';
+    if (item) {
+      repState.ba.activeId = item.id;
+      repState.ba.mode = 'digital';
+      repState.ba.rowCount = Math.max(8, (item.items || []).length);
+      repState.ba.draft = {
+        number: item.number || '',
+        date: item.date || '',
+        location: item.location || '',
+        kegiatan: item.kegiatan || '',
+        komponen: item.komponen || '',
+        pemintaNama: item.pemintaNama || '',
+        pemintaJabatan: item.pemintaJabatan || '',
+        pemintaNip: item.pemintaNip || '',
+        penerimaNama: item.penerimaNama || '',
+        penerimaJabatan: item.penerimaJabatan || '',
+        penerimaNip: item.penerimaNip || '',
+        penyerahNama: item.penyerahNama || '',
+        notes: item.notes || '',
+        items: (item.items || []).map((r) => ({ ...r })),
+      };
+      ensureBaRows(repState.ba.rowCount);
+    }
+    const root = document.getElementById('view-root');
+    if (root) render(root);
+  }
+
+  return { render, renderUsulanStandalone, openBeritaAcaraTab };
 })();

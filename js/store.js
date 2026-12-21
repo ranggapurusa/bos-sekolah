@@ -10,6 +10,7 @@ window.BOSStore = (() => {
         const parsed = JSON.parse(raw);
         if (parsed && parsed.version === 2 && Array.isArray(parsed.transactions)) {
           if (!Array.isArray(parsed.beritaAcara)) parsed.beritaAcara = [];
+          if (!Array.isArray(parsed.usulanList)) parsed.usulanList = [];
           return parsed;
         }
       }
@@ -18,6 +19,7 @@ window.BOSStore = (() => {
     }
     const def = window.BOSData.createDefaultState();
     def.beritaAcara = [];
+    def.usulanList = [];
     return def;
   }
 
@@ -498,9 +500,62 @@ window.BOSStore = (() => {
     notify();
   }
 
+  function nextUsulanCode() {
+    const yr = state.school.fiscalYear;
+    const list = state.usulanList || [];
+    const nums = list
+      .map((u) => Number(String(u.nomor || '').split('/')[0]))
+      .filter((n) => Number.isFinite(n));
+    const next = (nums.length ? Math.max(...nums) : 0) + 1;
+    return `${String(next).padStart(3, '0')}/USL-BOS/${yr}`;
+  }
+
+  function addUsulan(payload) {
+    state.usulanList = state.usulanList || [];
+    const items = (payload.items || []).filter((r) => (r.name || '').trim() || Number(r.qty) > 0 || Number(r.price) > 0);
+    const totalAmount = items.reduce((s, r) => s + Math.round((Number(r.qty) || 0) * (Number(r.price) || 0)), 0);
+    const record = {
+      id: 'usl-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5),
+      nomor: (payload.nomor || '').trim() || nextUsulanCode(),
+      status: 'menunggu', // 'menunggu' | 'disetujui' | 'ditolak'
+      nama: (payload.nama || '').trim(),
+      jabatan: (payload.jabatan || '').trim(),
+      penerimaNama: (payload.penerimaNama || '').trim(),
+      penerimaJabatan: (payload.penerimaJabatan || '').trim(),
+      tanggal: payload.tanggal || state.today,
+      dibutuhkan: payload.dibutuhkan || '',
+      kegiatan: (payload.kegiatan || '').trim(),
+      komponen: payload.komponen || '',
+      sumber: payload.sumber || 'BOSP Reguler',
+      prioritas: payload.prioritas || 'Rutin',
+      urgensi: (payload.urgensi || '').trim(),
+      items: items.map((r) => ({ ...r })),
+      totalAmount,
+      createdAt: new Date().toISOString(),
+    };
+    state.usulanList.unshift(record);
+    notify();
+    return record;
+  }
+
+  function updateUsulanStatus(id, status) {
+    state.usulanList = state.usulanList || [];
+    const idx = state.usulanList.findIndex((u) => u.id === id);
+    if (idx === -1) return null;
+    state.usulanList[idx] = { ...state.usulanList[idx], status };
+    notify();
+    return state.usulanList[idx];
+  }
+
+  function deleteUsulan(id) {
+    state.usulanList = (state.usulanList || []).filter((u) => u.id !== id);
+    notify();
+  }
+
   function resetDemoData() {
     state = window.BOSData.createDefaultState();
     state.beritaAcara = [];
+    state.usulanList = [];
     notify();
   }
 
@@ -554,6 +609,7 @@ window.BOSStore = (() => {
     nextTxCode,
     nextDebtCode,
     nextBaCode,
+    nextUsulanCode,
     addTransaction,
     updateTransaction,
     deleteTransaction,
@@ -565,6 +621,9 @@ window.BOSStore = (() => {
     attachBeritaAcaraFile,
     removeBeritaAcaraFile,
     deleteBeritaAcara,
+    addUsulan,
+    updateUsulanStatus,
+    deleteUsulan,
     updateBudget,
     updateSchool,
     resetDemoData,

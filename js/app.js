@@ -4,6 +4,7 @@
     dashboard: { view: () => window.BOSViews.dashboard, title: 'Ringkasan Keuangan BOS' },
     catat: { view: () => window.BOSViews.catat, title: 'Catat Cepat Transaksi' },
     usulan: { view: () => ({ render: (root) => window.BOSViews.laporan.renderUsulanStandalone(root) }), title: 'Formulir Usulan Kebutuhan' },
+    'hasil-usulan': { view: () => window.BOSViews.hasilUsulan, title: 'Hasil Usulan Kebutuhan' },
     transaksi: { view: () => window.BOSViews.transaksi, title: 'Transaksi Kas (Debit & Kredit)' },
     'hutang-piutang': { view: () => window.BOSViews.hutang, title: 'Hutang & Piutang Sekolah' },
     anggaran: { view: () => window.BOSViews.anggaran, title: 'Anggaran RKAS' },
@@ -17,6 +18,7 @@
     const pathClean = location.pathname.replace(/^\/+|\/+$/g, '').toLowerCase();
     if (pathClean === 'catat') return 'catat';
     if (pathClean === 'usulan') return 'usulan';
+    if (pathClean === 'hasil-usulan') return 'hasil-usulan';
     const raw = (location.hash || '#dashboard').replace(/^#/, '').split('?')[0];
     return ROUTES[raw] ? raw : 'dashboard';
   }
@@ -26,6 +28,8 @@
       history.pushState({}, '', '/catat');
     } else if (route === 'usulan') {
       history.pushState({}, '', '/usulan');
+    } else if (route === 'hasil-usulan') {
+      history.pushState({}, '', '/hasil-usulan');
     } else {
       history.pushState({}, '', `/#${route}`);
     }
