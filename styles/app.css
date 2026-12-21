@@ -1544,23 +1544,30 @@ textarea.input { height: auto; padding: 9px 11px; resize: vertical; }
   .doc-code-box { width: 100%; }
 }
 
-/* ---------- Dedicated /catat Quick Entry Page (Minimal Focus Mode) ---------- */
-body[data-page="catat"] .app-shell {
+/* ---------- Dedicated /catat & /usulan Standalone Focus Mode ---------- */
+body[data-page="catat"] .app-shell,
+body[data-page="usulan"] .app-shell {
   grid-template-columns: minmax(0, 1fr);
 }
 body[data-page="catat"] .sidebar,
 body[data-page="catat"] #topbar-add-tx,
 body[data-page="catat"] .menu-toggle,
-body[data-page="catat"] .topbar-center {
+body[data-page="catat"] .topbar-center,
+body[data-page="usulan"] .sidebar,
+body[data-page="usulan"] #topbar-add-tx,
+body[data-page="usulan"] .menu-toggle,
+body[data-page="usulan"] .topbar-center {
   display: none !important;
 }
-body[data-page="catat"] .topbar {
+body[data-page="catat"] .topbar,
+body[data-page="usulan"] .topbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
   padding: 0 16px;
 }
-body[data-page="catat"] .sheet {
+body[data-page="catat"] .sheet,
+body[data-page="usulan"] .sheet {
   grid-column: 1;
   margin: 0 12px 12px;
   display: flex;
@@ -1568,6 +1575,9 @@ body[data-page="catat"] .sheet {
 }
 body[data-page="catat"] .canvas-inner {
   max-width: 560px;
+}
+body[data-page="usulan"] .canvas-inner {
+  max-width: 1020px;
 }
 .catat-layout { max-width: 560px; margin: 0 auto; }
 .catat-card { padding: 22px; }

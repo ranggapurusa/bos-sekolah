@@ -912,6 +912,7 @@ window.BOSViews.laporan = (() => {
           </label>
           <span class="spacer"></span>
           ${repState.usulan.mode === 'digital' ? '<button type="button" class="btn sm" id="usl-clear-btn">Kosongkan Form</button>' : ''}
+          <button type="button" class="btn sm" id="usl-copy-link">Salin Link /usulan</button>
           <button type="button" class="btn sm primary" id="usl-make-ba">Buat Berita Acara</button>
         </div>
 
@@ -1022,6 +1023,15 @@ window.BOSViews.laporan = (() => {
         };
         repState.usulan.rows = makeEmptyRows(repState.usulan.rowCount);
         render(root);
+      }
+    });
+    root.querySelector('#usl-copy-link')?.addEventListener('click', async () => {
+      const shareUrl = `${location.origin}/usulan`;
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        window.BOSModals.toast(`Link disalin: ${shareUrl}`);
+      } catch {
+        prompt('Salin tautan formulir Usulan Kebutuhan:', shareUrl);
       }
     });
     root.querySelector('#usl-make-ba')?.addEventListener('click', () => {
@@ -1259,5 +1269,121 @@ window.BOSViews.laporan = (() => {
     });
   }
 
-  return { render };
+  function renderUsulanStandalone(root) {
+    const state = window.BOSStore.getState();
+
+    root.innerHTML = `
+      <div class="title-row no-print">
+        <div class="title-left">
+          <h1>Formulir Usulan Kebutuhan</h1>
+          <p class="sub">${F.esc(state.school.name)} · Cetak blangko kosong atau isi digital, lalu cetak/simpan sebagai PDF</p>
+        </div>
+        <div class="title-actions">
+          <button type="button" class="btn" id="usl-standalone-copy">Salin Link</button>
+          <button type="button" class="btn" id="usl-standalone-csv">Unduh CSV</button>
+          <button type="button" class="btn primary" id="usl-standalone-print">Cetak / Simpan PDF</button>
+        </div>
+      </div>
+
+      <div class="filters-bar no-print">
+        <div class="segmented" role="group" aria-label="Pilih mode formulir">
+          <button type="button" data-usl-mode="blank" aria-pressed="${repState.usulan.mode === 'blank'}">Format Kosong (Cetak)</button>
+          <button type="button" data-usl-mode="digital" aria-pressed="${repState.usulan.mode === 'digital'}">Isi Digital</button>
+        </div>
+        <select class="input toolbar-ctrl" id="usl-row-count" aria-label="Jumlah baris barang">
+          ${[8, 10, 12, 15].map((n) => `<option value="${n}" ${repState.usulan.rowCount === n ? 'selected' : ''}>${n} baris rincian</option>`).join('')}
+        </select>
+        <label class="check-item" style="font-size:13px;color:var(--muted)">
+          <input type="checkbox" id="usl-include-kop" ${repState.usulan.includeKop ? 'checked' : ''} />
+          <span>Sertakan kop &amp; pejabat sekolah</span>
+        </label>
+        <span class="spacer"></span>
+        ${repState.usulan.mode === 'digital' ? '<button type="button" class="btn sm" id="usl-clear-btn">Kosongkan Form</button>' : ''}
+        <span class="stamp">Siap cetak kertas A4 portrait</span>
+      </div>
+
+      ${buildUsulanSheet(state)}
+    `;
+
+    root.querySelector('#usl-standalone-print')?.addEventListener('click', () => window.print());
+    root.querySelector('#usl-standalone-copy')?.addEventListener('click', async () => {
+      const shareUrl = `${location.origin}/usulan`;
+      try {
+        await navigator.clipboard.writeText(shareUrl);
+        window.BOSModals.toast(`Link disalin: ${shareUrl}`);
+      } catch {
+        prompt('Salin tautan formulir Usulan Kebutuhan:', shareUrl);
+      }
+    });
+    root.querySelector('#usl-standalone-csv')?.addEventListener('click', () => {
+      const rows = repState.usulan.rows.map((r, i) => [
+        i + 1,
+        r.name || '',
+        r.unit || '',
+        r.qty || '',
+        r.price || '',
+        rowSubtotal(r) || '',
+        r.note || '',
+      ]);
+      F.exportCSV(
+        `Format-Usulan-Kebutuhan-BOS-${state.school.fiscalYear}.csv`,
+        ['No', 'Uraian Barang/Jasa & Spesifikasi', 'Satuan', 'Volume', 'Harga Satuan (Rp)', 'Jumlah Harga (Rp)', 'Keterangan'],
+        rows
+      );
+      window.BOSModals.toast('Formulir Usulan Kebutuhan (.csv) berhasil diunduh.');
+    });
+
+    root.querySelectorAll('[data-usl-mode]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        repState.usulan.mode = btn.dataset.uslMode;
+        renderUsulanStandalone(root);
+      });
+    });
+    root.querySelector('#usl-row-count')?.addEventListener('change', (e) => {
+      repState.usulan.rowCount = Number(e.target.value) || 10;
+      ensureUsulanRows(repState.usulan.rowCount);
+      renderUsulanStandalone(root);
+    });
+    root.querySelector('#usl-include-kop')?.addEventListener('change', (e) => {
+      repState.usulan.includeKop = e.target.checked;
+      renderUsulanStandalone(root);
+    });
+    root.querySelector('#usl-clear-btn')?.addEventListener('click', () => {
+      if (confirm('Kosongkan seluruh isian formulir usulan kebutuhan?')) {
+        repState.usulan.meta = {
+          nomor: '', nama: '', jabatan: '', penerimaNama: '', penerimaJabatan: '', tanggal: '', dibutuhkan: '',
+          komponen: '', kegiatan: '', sumber: 'BOSP Reguler', prioritas: 'Rutin', urgensi: '',
+        };
+        repState.usulan.rows = makeEmptyRows(repState.usulan.rowCount);
+        renderUsulanStandalone(root);
+      }
+    });
+    root.querySelectorAll('[data-usl-meta]').forEach((el) => {
+      const evt = el.tagName === 'SELECT' ? 'change' : 'input';
+      el.addEventListener(evt, () => {
+        repState.usulan.meta[el.dataset.uslMeta] = el.value;
+      });
+    });
+    root.querySelectorAll('[data-usl-check]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        repState.usulan.meta[btn.dataset.uslCheck] = btn.dataset.uslVal;
+        renderUsulanStandalone(root);
+      });
+    });
+    root.querySelectorAll('[data-usl-row]').forEach((inp) => {
+      inp.addEventListener('input', () => {
+        const idx = Number(inp.dataset.uslRow);
+        const field = inp.dataset.field;
+        repState.usulan.rows[idx][field] = inp.value;
+        const sub = rowSubtotal(repState.usulan.rows[idx]);
+        const subCell = root.querySelector(`[data-usl-subtotal="${idx}"]`);
+        if (subCell) subCell.textContent = sub > 0 ? F.rp(sub) : '—';
+        const total = repState.usulan.rows.reduce((s, r) => s + rowSubtotal(r), 0);
+        const totalCell = root.querySelector('#usl-grand-total');
+        if (totalCell) totalCell.textContent = total > 0 ? F.rp(total) : 'Rp0';
+      });
+    });
+  }
+
+  return { render, renderUsulanStandalone };
 })();
