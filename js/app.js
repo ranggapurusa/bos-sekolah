@@ -43,10 +43,10 @@
 
     if (shortEl) shortEl.textContent = state.school.shortName;
     if (nameEl) nameEl.textContent = state.school.name;
-    if (npsnEl) npsnEl.textContent = `NPSN ${state.school.npsn}`;
+    if (npsnEl) npsnEl.textContent = state.school.npsn ? `NPSN ${state.school.npsn}` : 'NPSN —';
     if (stuEl) stuEl.textContent = `${state.school.students} siswa`;
     if (yearEl) yearEl.textContent = `TA ${state.school.fiscalYear} · BOSP Reguler`;
-    if (treasEl) treasEl.textContent = state.school.treasurer;
+    if (treasEl) treasEl.textContent = state.school.treasurer || 'Bendahara BOS';
 
     if (badgeEl) {
       if (debtSum.overdueCount > 0) {

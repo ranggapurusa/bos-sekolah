@@ -168,7 +168,7 @@ window.BOSViews.dashboard = (() => {
 
           <div class="panel-foot">
             <span>Rata-rata belanja: <strong class="num" style="color:var(--navy-900)">${F.rp(avgMonthlySpend)}/bln</strong></span>
-            <span>Puncak belanja: <strong style="color:var(--navy-900)">${F.MONTHS_LONG[maxSpendIdx]} (${F.rpCompact(monthly.kredit[maxSpendIdx])})</strong></span>
+            <span>Puncak belanja: <strong style="color:var(--navy-900)">${monthly.kredit[maxSpendIdx] > 0 ? `${F.MONTHS_LONG[maxSpendIdx]} (${F.rpCompact(monthly.kredit[maxSpendIdx])})` : '—'}</strong></span>
             <span>Pajak PPN/PPh tercatat: <strong class="num" style="color:var(--navy-900)">${F.rp(bal.totalTax)}</strong></span>
           </div>
         </article>

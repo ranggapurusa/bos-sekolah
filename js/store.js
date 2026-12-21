@@ -1,6 +1,6 @@
 // JAGABOS — Reactive Store with localStorage Persistence & Arithmetic Reconciliation
 window.BOSStore = (() => {
-  const STORAGE_KEY = 'kasbos_sekolah_v1';
+  const STORAGE_KEY = 'jagabos_sekolah_v2';
   const listeners = new Set();
 
   function loadInitial() {
@@ -8,7 +8,7 @@ window.BOSStore = (() => {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (parsed && parsed.version === 1 && Array.isArray(parsed.transactions)) {
+        if (parsed && parsed.version === 2 && Array.isArray(parsed.transactions)) {
           if (!Array.isArray(parsed.beritaAcara)) parsed.beritaAcara = [];
           return parsed;
         }
@@ -508,7 +508,7 @@ window.BOSStore = (() => {
     if (!jsonObj || !Array.isArray(jsonObj.transactions) || !Array.isArray(jsonObj.debts)) {
       throw new Error('Format berkas cadangan JAGABOS tidak valid.');
     }
-    state = { ...window.BOSData.createDefaultState(), ...jsonObj, version: 1 };
+    state = { ...window.BOSData.createDefaultState(), ...jsonObj, version: 2 };
     notify();
   }
 

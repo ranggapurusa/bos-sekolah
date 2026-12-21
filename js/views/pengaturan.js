@@ -145,10 +145,10 @@ window.BOSViews.pengaturan = (() => {
 
             <div style="border-top:1px solid var(--border);padding-top:14px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
               <div>
-                <div class="cell-main" style="color:var(--negative)">Muat Ulang Data Contoh TA ${s.fiscalYear}</div>
-                <div class="cell-sub">Menghapus seluruh perubahan lokal dan mengembalikan data contoh SMPN 14 Bandung.</div>
+                <div class="cell-main" style="color:var(--negative)">Kosongkan Seluruh Data TA ${s.fiscalYear}</div>
+                <div class="cell-sub">Menghapus seluruh transaksi, hutang/piutang, Berita Acara, dan mengembalikan profil ke SMPN 3 Pasrepan Satu Atap.</div>
               </div>
-              <button type="button" class="btn danger" id="btn-reset-demo">Reset Data Contoh</button>
+              <button type="button" class="btn danger" id="btn-reset-demo">Kosongkan Data</button>
             </div>
           </div>
         </section>
@@ -212,9 +212,9 @@ window.BOSViews.pengaturan = (() => {
     });
 
     root.querySelector('#btn-reset-demo')?.addEventListener('click', () => {
-      if (confirm('Kembalikan seluruh data JAGABOS ke data contoh awal SMP Negeri 14 Bandung TA 2026?')) {
+      if (confirm('Kosongkan seluruh transaksi, hutang/piutang, dan Berita Acara lalu kembalikan ke SMPN 3 Pasrepan Satu Atap?')) {
         window.BOSStore.resetDemoData();
-        window.BOSModals.toast('Data contoh TA 2026 berhasil dimuat ulang.');
+        window.BOSModals.toast('Seluruh data berhasil dikosongkan.');
       }
     });
   }
