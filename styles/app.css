@@ -1544,8 +1544,32 @@ textarea.input { height: auto; padding: 9px 11px; resize: vertical; }
   .doc-code-box { width: 100%; }
 }
 
-/* ---------- Dedicated /catat Quick Entry Page ---------- */
-.catat-layout { max-width: 780px; }
+/* ---------- Dedicated /catat Quick Entry Page (Minimal Focus Mode) ---------- */
+body[data-page="catat"] .app-shell {
+  grid-template-columns: minmax(0, 1fr);
+}
+body[data-page="catat"] .sidebar,
+body[data-page="catat"] #topbar-add-tx,
+body[data-page="catat"] .menu-toggle,
+body[data-page="catat"] .topbar-center {
+  display: none !important;
+}
+body[data-page="catat"] .topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+}
+body[data-page="catat"] .sheet {
+  grid-column: 1;
+  margin: 0 12px 12px;
+  display: flex;
+  justify-content: center;
+}
+body[data-page="catat"] .canvas-inner {
+  max-width: 560px;
+}
+.catat-layout { max-width: 560px; margin: 0 auto; }
 .catat-card { padding: 22px; }
 .catat-type-grid {
   display: grid;

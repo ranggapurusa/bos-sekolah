@@ -69,6 +69,7 @@
     currentRoute = parseRoute();
     const root = document.getElementById('view-root');
     if (!root) return;
+    document.body.dataset.page = currentRoute;
     updateShellChrome();
     const entry = ROUTES[currentRoute];
     document.title = `${entry.title} — KasBOS`;

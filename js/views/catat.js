@@ -1,4 +1,4 @@
-// KasBOS — Halaman Khusus Catat Cepat (/catat) — Ringkas: Jenis, Nominal, Keterangan
+// KasBOS — Halaman Khusus Catat Cepat (/catat) — Ringkas & Fokus: Jenis, Nominal, Keterangan
 window.BOSViews = window.BOSViews || {};
 
 window.BOSViews.catat = (() => {
@@ -21,33 +21,6 @@ window.BOSViews.catat = (() => {
   function render(root) {
     const state = window.BOSStore.getState();
     const meta = META[activeType];
-
-    // Combined latest 5 entries across BKU transactions & debts
-    const recentTx = [...state.transactions].slice(-5).reverse().map((t) => ({
-      sortKey: t.date + '|' + t.code,
-      kind: t.type,
-      code: t.code,
-      desc: t.description,
-      date: t.date,
-      amount: t.amount,
-      label: t.type === 'debit' ? 'Pemasukan' : 'Pengeluaran',
-      pillClass: t.type === 'debit' ? 'pos' : 'navy',
-      prefix: t.type === 'debit' ? '+' : F.MINUS,
-    }));
-    const recentDebts = [...state.debts].slice(-4).reverse().map((d) => ({
-      sortKey: d.issueDate + '|' + d.code,
-      kind: d.kind,
-      code: d.code,
-      desc: d.description,
-      date: d.issueDate,
-      amount: d.totalAmount,
-      label: d.kind === 'hutang' ? 'Hutang' : 'Piutang',
-      pillClass: d.kind === 'hutang' ? 'warn' : '',
-      prefix: '',
-    }));
-    const combinedRecent = [...recentTx, ...recentDebts]
-      .sort((a, b) => b.sortKey.localeCompare(a.sortKey))
-      .slice(0, 5);
 
     root.innerHTML = `
       <div class="title-row">
@@ -86,36 +59,6 @@ window.BOSViews.catat = (() => {
 
             <button type="submit" class="btn primary catat-submit-btn">${meta.cta}</button>
           </form>
-        </section>
-
-        <section class="panel section-gap" aria-label="Catatan terbaru">
-          <div class="panel-head">
-            <div>
-              <h2>Catatan Terbaru</h2>
-            </div>
-            <div style="display:flex;gap:12px">
-              <a href="#transaksi" class="card-link">Transaksi Kas</a>
-              <a href="#hutang-piutang" class="card-link">Hutang &amp; Piutang</a>
-            </div>
-          </div>
-
-          <div class="compact-list">
-            ${combinedRecent.map((item) => `
-              <div class="compact-row" style="grid-template-columns:minmax(0,1fr) auto">
-                <div style="min-width:0">
-                  <div class="compact-title">${F.esc(item.desc)}</div>
-                  <div class="compact-meta">
-                    <span class="pill ${item.pillClass}">${item.label}</span>
-                    <span class="mono">${F.esc(item.code)}</span>
-                    <span>· ${F.dateShort(item.date)}</span>
-                  </div>
-                </div>
-                <div class="compact-amt num" style="color:${item.kind === 'debit' ? 'var(--positive)' : 'var(--navy-900)'}">
-                  ${item.prefix}${F.rp(item.amount)}
-                </div>
-              </div>
-            `).join('')}
-          </div>
         </section>
       </div>
     `;
